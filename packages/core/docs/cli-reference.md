@@ -17,14 +17,14 @@ fixmind setup --scope project
 fixmind setup --starter-pack
 ```
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--client <list>` | autodetected | Comma-separated clients to configure: `codex`, `claude`, `cursor`, `opencode`, `vscode`, `copilot`, `pi`. Skips the interactive picker. |
-| `--scope <user\|project>` | `user` | `user` configures the client globally (every project on this device). `project` scopes the config and instruction files to the current directory instead. Codex has no project-scope flag, so a project-scoped request for it still registers globally. VS Code, Copilot CLI, and Pi write instructions only at project scope, because they read `.github/copilot-instructions.md` and `AGENTS.md` from the project. |
-| `--capture-mode <strict\|balanced>` | `strict` | `strict` keeps capture conservative. `balanced` lets the agent save more borderline-but-useful lessons. |
-| `--starter-pack` | off | Install 15 curated example lessons so reviews and memory have content from day one. Also offered interactively. Re-running is a no-op if the pack is already installed. |
-| `--session-start-hook` | off | Also wire the Claude Code session-start hook (see `fixmind hooks`). Also offered interactively when Claude is configured. |
-| `--dry-run` | off | Print what would change without writing anything. |
+| Flag                                | Default      | Meaning                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--client <list>`                   | autodetected | Comma-separated clients to configure: `codex`, `claude`, `cursor`, `opencode`, `vscode`, `copilot`, `pi`. Skips the interactive picker.                                                                                                                                                                                                                                                                              |
+| `--scope <user\|project>`           | `user`       | `user` configures the client globally (every project on this device). `project` scopes the config and instruction files to the current directory instead. Codex has no project-scope flag, so a project-scoped request for it still registers globally. VS Code, Copilot CLI, and Pi write instructions only at project scope, because they read `.github/copilot-instructions.md` and `AGENTS.md` from the project. |
+| `--capture-mode <strict\|balanced>` | `strict`     | `strict` keeps capture conservative. `balanced` lets the agent save more borderline-but-useful lessons.                                                                                                                                                                                                                                                                                                              |
+| `--starter-pack`                    | off          | Install 15 curated example lessons so reviews and memory have content from day one. Also offered interactively. Re-running is a no-op if the pack is already installed.                                                                                                                                                                                                                                              |
+| `--session-start-hook`              | off          | Also wire the Claude Code session-start hook (see `fixmind hooks`). Also offered interactively when Claude is configured.                                                                                                                                                                                                                                                                                            |
+| `--dry-run`                         | off          | Print what would change without writing anything.                                                                                                                                                                                                                                                                                                                                                                    |
 
 If no supported client is found and you do not pass `--client`, Fixmind prints a generic MCP server config you can paste into any other stdio-compatible client.
 
@@ -35,8 +35,8 @@ fixmind settings
 fixmind settings --capture-mode balanced
 ```
 
-| Flag | Default | Meaning |
-|---|---|---|
+| Flag                                | Default       | Meaning                                                                                                                                 |
+| ----------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `--capture-mode <strict\|balanced>` | current value | Updates the local capture mode without re-running setup. `strict` is the default; `balanced` captures more borderline-but-useful fixes. |
 
 After changing the mode, restart your AI client so it picks up the updated MCP instructions.
@@ -66,9 +66,9 @@ fixmind inject --limit 3
 
 Prints the most relevant reviewed lessons for the current project as a short markdown block. Lessons saved in this repository come first; if none match, the top reviewed lessons overall are listed instead. With no reviewed lessons yet it prints nothing.
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--limit <n>` | `5` | How many lessons to include. |
+| Flag          | Default | Meaning                      |
+| ------------- | ------- | ---------------------------- |
+| `--limit <n>` | `5`     | How many lessons to include. |
 
 ### `fixmind hooks <claude|cursor>`
 
@@ -85,8 +85,8 @@ Wires lesson recall into the client so it happens automatically instead of only 
 
 Both are idempotent and safe to re-run. Settings files get a `.backup` copy before the first edit.
 
-| Flag | Default | Meaning |
-|---|---|---|
+| Flag                      | Default                                 | Meaning                            |
+| ------------------------- | --------------------------------------- | ---------------------------------- |
 | `--scope <user\|project>` | `user` for claude, `project` for cursor | Where to install the hook or rule. |
 
 ## Reviewing
@@ -117,10 +117,10 @@ fixmind list --limit 5
 fixmind list --include-superseded
 ```
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--limit <n>` | 20 | Most recent lessons to show. |
-| `--include-superseded` | off | Include lessons marked superseded (hidden by default). |
+| Flag                   | Default | Meaning                                                |
+| ---------------------- | ------- | ------------------------------------------------------ |
+| `--limit <n>`          | 20      | Most recent lessons to show.                           |
+| `--include-superseded` | off     | Include lessons marked superseded (hidden by default). |
 
 ### `fixmind search <query>`
 
@@ -144,9 +144,9 @@ fixmind insights --weekly
 
 Summarizes the last 30 days of recent saves and reviews: top mistake patterns, concepts that are still marked as learning after review, and recurring files/tools. `--weekly` narrows the window to the last 7 days and appends the current due-review count. Starter lessons are excluded.
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--weekly` | off | Report on the last 7 days instead of the last 30. |
+| Flag       | Default | Meaning                                           |
+| ---------- | ------- | ------------------------------------------------- |
+| `--weekly` | off     | Report on the last 7 days instead of the last 30. |
 
 ### `fixmind status`
 
@@ -183,18 +183,18 @@ fixmind save-manual \
   --expected-answer "It must match the server's output exactly"
 ```
 
-| Flag | Notes |
-|---|---|
-| `--title`, `--problem`, `--mistake`, `--root-cause`, `--fix-summary`, `--takeaway`, `--when-not-applicable`, `--concepts` | Required fields - see [Lesson Schema](lesson-schema.md). |
-| `--context`, `--concept-explanation`, `--how-to-spot`, `--related-pitfalls` | The article sections: the situation in general terms, how the underlying mechanism works, how to recognize the bug next time, and other forms of the same mistake. Optional on the CLI; required when an agent saves through MCP. |
-| `--original-prompt` | What you originally asked for. |
-| `--mistake-pattern` | Short reusable category, e.g. "Stale closure". |
-| `--concepts`, `--files-changed`, `--tags` | Comma-separated lists. When Git is available, `--files-changed` is seeded from the current diff if omitted, and the interactive prompts may prefill `mistake-pattern`, `concepts`, and `code-example` from the same diff. |
-| `--code-example`, `--bad-code-example`, `--good-code-example`, `--code-explanation` | Code comparison. |
-| `--practice-task` | A small exercise to apply the concept. |
-| `--review-question`, `--expected-answer` | One recall question (required). |
-| `--tool` | Defaults to `manual`. |
-| `--understanding` | `understood` \| `partial` \| `copied_blindly` \| `unknown` (default). |
+| Flag                                                                                                                      | Notes                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--title`, `--problem`, `--mistake`, `--root-cause`, `--fix-summary`, `--takeaway`, `--when-not-applicable`, `--concepts` | Required fields - see [Lesson Schema](lesson-schema.md).                                                                                                                                                                          |
+| `--context`, `--concept-explanation`, `--how-to-spot`, `--related-pitfalls`                                               | The article sections: the situation in general terms, how the underlying mechanism works, how to recognize the bug next time, and other forms of the same mistake. Optional on the CLI; required when an agent saves through MCP. |
+| `--original-prompt`                                                                                                       | What you originally asked for.                                                                                                                                                                                                    |
+| `--mistake-pattern`                                                                                                       | Short reusable category, e.g. "Stale closure".                                                                                                                                                                                    |
+| `--concepts`, `--files-changed`, `--tags`                                                                                 | Comma-separated lists. When Git is available, `--files-changed` is seeded from the current diff if omitted, and the interactive prompts may prefill `mistake-pattern`, `concepts`, and `code-example` from the same diff.         |
+| `--code-example`, `--bad-code-example`, `--good-code-example`, `--code-explanation`                                       | Code comparison.                                                                                                                                                                                                                  |
+| `--practice-task`                                                                                                         | A small exercise to apply the concept.                                                                                                                                                                                            |
+| `--review-question`, `--expected-answer`                                                                                  | One recall question (required).                                                                                                                                                                                                   |
+| `--tool`                                                                                                                  | Defaults to `manual`.                                                                                                                                                                                                             |
+| `--understanding`                                                                                                         | `understood` \| `partial` \| `copied_blindly` \| `unknown` (default).                                                                                                                                                             |
 
 Any field's flag can be omitted in an interactive terminal - you'll be prompted instead. Outside a terminal (for example, when piped into a script), omitted fields fall back to empty and required ones will fail validation.
 
@@ -252,13 +252,13 @@ By default this opens your browser to sign in. Pass `--password-login` to use em
 
 `fixmind login` succeeds and saves your session even without an active Pro/Team plan - it just tells you sync isn't active yet. That way subscribing later only requires `fixmind sync push`, not a second sign-in.
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--url <url>` | `$FIXMIND_SUPABASE_URL` | Sync service URL. |
-| `--key <key>` | `$FIXMIND_SUPABASE_ANON_KEY` | Sync service public key. |
-| `--passphrase` | prompted | Required outside an interactive terminal. |
-| `--password-login` | off | Use email/password instead of the browser sign-in flow. |
-| `--email`, `--password` | prompted | Only used with `--password-login`; required outside an interactive terminal. |
+| Flag                    | Default                      | Meaning                                                                      |
+| ----------------------- | ---------------------------- | ---------------------------------------------------------------------------- |
+| `--url <url>`           | `$FIXMIND_SUPABASE_URL`      | Sync service URL.                                                            |
+| `--key <key>`           | `$FIXMIND_SUPABASE_ANON_KEY` | Sync service public key.                                                     |
+| `--passphrase`          | prompted                     | Required outside an interactive terminal.                                    |
+| `--password-login`      | off                          | Use email/password instead of the browser sign-in flow.                      |
+| `--email`, `--password` | prompted                     | Only used with `--password-login`; required outside an interactive terminal. |
 
 ### `fixmind sync push`
 
@@ -296,10 +296,10 @@ fixmind export --format anki --output deck.txt
 fixmind export --id 8d7571ed --format md
 ```
 
-| Flag | Default | Meaning |
-|---|---|---|
-| `--format <json\|md\|anki>` | `json` | Output format. `anki` writes a tab-separated text file Anki can import directly: one note per review question (front), the expected answer plus the lesson's takeaway (back), and concept/pattern tags. |
-| `--output <file>` | stdout | Write to a file instead of printing. |
-| `--id <id>` | all lessons | Export a single lesson instead of the whole library. |
+| Flag                        | Default     | Meaning                                                                                                                                                                                                 |
+| --------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--format <json\|md\|anki>` | `json`      | Output format. `anki` writes a tab-separated text file Anki can import directly: one note per review question (front), the expected answer plus the lesson's takeaway (back), and concept/pattern tags. |
+| `--output <file>`           | stdout      | Write to a file instead of printing.                                                                                                                                                                    |
+| `--id <id>`                 | all lessons | Export a single lesson instead of the whole library.                                                                                                                                                    |
 
 You can also export from the dashboard (`fixmind dashboard` -> Backup & export) if you want a point-and-click download.

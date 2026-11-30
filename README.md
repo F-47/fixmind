@@ -25,25 +25,25 @@ If you install the CLI globally, you can run `fixmind setup`, `fixmind review`, 
 
 ## Documentation
 
-| Doc | Covers |
-|---|---|
-| [docs/quickstart.md](docs/quickstart.md) | Install, setup, and what happens on your first fix. |
-| [docs/cli-reference.md](docs/cli-reference.md) | Every command and flag — setup, capture, browse, review, edit, export. |
-| [docs/lesson-schema.md](docs/lesson-schema.md) | What a lesson contains, the quality gate that rejects shallow ones, the spaced-repetition schedule, and where it's all stored. |
-| [docs/faq.md](docs/faq.md) | Troubleshooting: agents not saving lessons, backups, resets, scope quirks per client. |
-| [docs/mcp-integration.md](docs/mcp-integration.md) | The MCP server, its tools and memory retrieval, plus manual client setup. |
-| [CHANGELOG.md](CHANGELOG.md) | Notable changes to the published `fixmind` package. |
+| Doc                                                | Covers                                                                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [docs/quickstart.md](docs/quickstart.md)           | Install, setup, and what happens on your first fix.                                                                            |
+| [docs/cli-reference.md](docs/cli-reference.md)     | Every command and flag — setup, capture, browse, review, edit, export.                                                         |
+| [docs/lesson-schema.md](docs/lesson-schema.md)     | What a lesson contains, the quality gate that rejects shallow ones, the spaced-repetition schedule, and where it's all stored. |
+| [docs/faq.md](docs/faq.md)                         | Troubleshooting: agents not saving lessons, backups, resets, scope quirks per client.                                          |
+| [docs/mcp-integration.md](docs/mcp-integration.md) | The MCP server, its tools and memory retrieval, plus manual client setup.                                                      |
+| [CHANGELOG.md](CHANGELOG.md)                       | Notable changes to the published `fixmind` package.                                                                            |
 
 ## Repository layout
 
 This is an npm workspaces monorepo.
 
-| Path | What it is |
-|---|---|
-| [`packages/core`](packages/core) | The published `fixmind` package - the CLI and MCP server. |
+| Path                                       | What it is                                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [`packages/core`](packages/core)           | The published `fixmind` package - the CLI and MCP server.                           |
 | [`packages/dashboard`](packages/dashboard) | `@fixmind/dashboard`, the React dashboard SPA bundled into `packages/core`'s build. |
-| [`apps/website`](apps/website) | `@fixmind/website`, the Next.js marketing site. |
-| [`apps/desktop`](apps/desktop) | `@fixmind/desktop`, the native Tauri shell for local lessons, review, and Pro sync. |
+| [`apps/website`](apps/website)             | `@fixmind/website`, the Next.js marketing site.                                     |
+| [`apps/desktop`](apps/desktop)             | `@fixmind/desktop`, the native Tauri shell for local lessons, review, and Pro sync. |
 
 ## Working in this repo
 
