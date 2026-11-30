@@ -143,7 +143,7 @@ async function handleRequest(
         const result = await withDashboardSyncTimeout(() => createSyncEngine(store).pull());
         sendJson(response, 200, result);
       } catch (error) {
-        sendJson(response, 400, { error: error instanceof Error ? error.message : String(error) });
+        sendJson(response, 400, { error: clientErrorMessage(error) });
       }
       return;
     }
@@ -154,7 +154,7 @@ async function handleRequest(
         const result = await withDashboardSyncTimeout(() => createSyncEngine(store).run());
         sendJson(response, 200, result);
       } catch (error) {
-        sendJson(response, 400, { error: error instanceof Error ? error.message : String(error) });
+        sendJson(response, 400, { error: clientErrorMessage(error) });
       }
       return;
     }
@@ -192,7 +192,7 @@ async function handleRequest(
     }
     sendJson(response, 404, { error: "Not found." });
   } catch (error) {
-    sendJson(response, 400, { error: error instanceof Error ? error.message : String(error) });
+    sendJson(response, 400, { error: clientErrorMessage(error) });
   }
 }
 
@@ -276,6 +276,10 @@ function positiveIntParam(
 
 function dashboardEtag(contentVersion: string): string {
   return `"${createHash("sha256").update(contentVersion).digest("hex").slice(0, 32)}"`;
+}
+
+function clientErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Unexpected error.";
 }
 
 function sendJson(
