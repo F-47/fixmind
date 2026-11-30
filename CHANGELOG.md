@@ -9,6 +9,10 @@ All notable changes to the `fixmind` package are documented here. Format follows
 - The local dashboard API no longer returns stringified non-Error exceptions, which could include stack traces; it answers "Unexpected error." instead.
 - Desktop: `tauri-plugin-updater` 2.14.1 replaces the vulnerable `zip` 4.x (including a critical archive-cloaking file-overwrite issue) with `zip` 9, and `rustls` 0.23.46 fixes TLS secrets leaking through debug formatting. Tauri moves to 2.13, which also brings `glib` 0.22 and clears its unsound-iterator advisory on Linux.
 
+### Changed
+
+- Dependency updates: `@clack/prompts` 1.9, `@supabase/supabase-js` 2.119, React 19.3, `lucide-react` 1.82, Tailwind CSS 4.3.5, and Biome 2.6 (which now also formats Markdown tables); desktop `tauri-plugin-notification` 2.7, `tauri-plugin-shell` 2.6, and `serde_json` 1.0.154.
+
 ## [1.0.30]
 
 ### Added
@@ -47,7 +51,6 @@ All notable changes to the `fixmind` package are documented here. Format follows
 - Images in lesson Markdown render as alt text instead of loading remote URLs in the dashboard.
 - The four teaching sections have length caps in the MCP schema and in lesson validation.
 - Dependencies updated: `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7; `npm audit` reports no vulnerabilities.
-
 
 ## [1.0.29]
 

@@ -4,30 +4,30 @@ This page shows the shape of a Fixmind lesson. Every lesson saved by an AI agent
 
 ## Fields
 
-| Field | Required | Purpose |
-|---|---|---|
-| `title` | yes | Short title that describes the lesson in plain language. |
-| `problem` | yes | The visible symptom. What broke, or what the user saw. |
-| `mistake` | yes | The wrong assumption or approach that caused the problem. |
-| `rootCause` | yes | Why the mistake led to the symptom. This should add new information, not repeat `problem` or `mistake`. For package, runtime, build, or deployment failures, explain the architectural boundary: where each side runs, what belongs in the client bundle, and the supported interface between them. |
-| `fixSummary` | yes | Why the fix works. Do not just restate the code change. |
-| `context` | yes (MCP) | "The situation": what was being built and what was observed, in general terms. It should still make sense months later to someone who never saw the project, so no file paths or internal names. |
-| `conceptExplanation` | yes (MCP) | "How it really works": the underlying mechanism, explained the way you would teach a teammate. |
-| `howToSpot` | yes (MCP) | "How to spot it next time": the observable symptom and a concrete check that confirms the cause. |
-| `relatedPitfalls` | no | "Where else this bites": other forms of the same mistake. |
-| `takeaway` | yes | One sentence worth remembering later. |
-| `whenNotApplicable` | yes | When this lesson does not apply. This keeps the scope honest. |
-| `concepts` | yes (>=1) | Reusable concept tags, such as `"Next.js hydration"`. Used for stats and search. |
-| `reviewQuestions` | yes (>=1) | Transfer questions that ask how to apply the idea elsewhere. Do not use simple recall questions. |
-| `originalPrompt` | no | The original user request. |
-| `mistakePattern` | no | A short reusable category, such as `"Stale closure"`. |
-| `filesChanged` | no | Defaults to the files in the current git diff, if git is available. Fixmind also uses that diff to seed `mistakePattern`, `concepts`, and `codeExample` when it can infer them. |
-| `codeExample`, `badCodeExample`, `goodCodeExample` | no | Minimal, standalone snippets with generic names, not code pasted from the project. The bad and good examples should be a pair. |
-| `codeExplanation` | no | The important difference between the broken and corrected code. |
-| `practiceTask` | no | A small exercise that applies the idea without copying the fix. |
-| `tags` | no | `{ name, url? }[]`. Only set `url` when it points to official documentation. |
-| `understanding` | no | `understood`, `partial`, `copied_blindly`, or `unknown`. This is usually set during review. |
-| `supersedesLessonId`, `supersedeReason` | no | See [Superseding](#superseding). |
+| Field                                              | Required  | Purpose                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`                                            | yes       | Short title that describes the lesson in plain language.                                                                                                                                                                                                                                            |
+| `problem`                                          | yes       | The visible symptom. What broke, or what the user saw.                                                                                                                                                                                                                                              |
+| `mistake`                                          | yes       | The wrong assumption or approach that caused the problem.                                                                                                                                                                                                                                           |
+| `rootCause`                                        | yes       | Why the mistake led to the symptom. This should add new information, not repeat `problem` or `mistake`. For package, runtime, build, or deployment failures, explain the architectural boundary: where each side runs, what belongs in the client bundle, and the supported interface between them. |
+| `fixSummary`                                       | yes       | Why the fix works. Do not just restate the code change.                                                                                                                                                                                                                                             |
+| `context`                                          | yes (MCP) | "The situation": what was being built and what was observed, in general terms. It should still make sense months later to someone who never saw the project, so no file paths or internal names.                                                                                                    |
+| `conceptExplanation`                               | yes (MCP) | "How it really works": the underlying mechanism, explained the way you would teach a teammate.                                                                                                                                                                                                      |
+| `howToSpot`                                        | yes (MCP) | "How to spot it next time": the observable symptom and a concrete check that confirms the cause.                                                                                                                                                                                                    |
+| `relatedPitfalls`                                  | no        | "Where else this bites": other forms of the same mistake.                                                                                                                                                                                                                                           |
+| `takeaway`                                         | yes       | One sentence worth remembering later.                                                                                                                                                                                                                                                               |
+| `whenNotApplicable`                                | yes       | When this lesson does not apply. This keeps the scope honest.                                                                                                                                                                                                                                       |
+| `concepts`                                         | yes (>=1) | Reusable concept tags, such as `"Next.js hydration"`. Used for stats and search.                                                                                                                                                                                                                    |
+| `reviewQuestions`                                  | yes (>=1) | Transfer questions that ask how to apply the idea elsewhere. Do not use simple recall questions.                                                                                                                                                                                                    |
+| `originalPrompt`                                   | no        | The original user request.                                                                                                                                                                                                                                                                          |
+| `mistakePattern`                                   | no        | A short reusable category, such as `"Stale closure"`.                                                                                                                                                                                                                                               |
+| `filesChanged`                                     | no        | Defaults to the files in the current git diff, if git is available. Fixmind also uses that diff to seed `mistakePattern`, `concepts`, and `codeExample` when it can infer them.                                                                                                                     |
+| `codeExample`, `badCodeExample`, `goodCodeExample` | no        | Minimal, standalone snippets with generic names, not code pasted from the project. The bad and good examples should be a pair.                                                                                                                                                                      |
+| `codeExplanation`                                  | no        | The important difference between the broken and corrected code.                                                                                                                                                                                                                                     |
+| `practiceTask`                                     | no        | A small exercise that applies the idea without copying the fix.                                                                                                                                                                                                                                     |
+| `tags`                                             | no        | `{ name, url? }[]`. Only set `url` when it points to official documentation.                                                                                                                                                                                                                        |
+| `understanding`                                    | no        | `understood`, `partial`, `copied_blindly`, or `unknown`. This is usually set during review.                                                                                                                                                                                                         |
+| `supersedesLessonId`, `supersedeReason`            | no        | See [Superseding](#superseding).                                                                                                                                                                                                                                                                    |
 
 Fields not listed above (`id`, `createdAt`, `updatedAt`, `tool`, `nextReviewAt`, `reviewCount`, `ease`, `lastIntervalDays`, `status`) are assigned by Fixmind, not by the caller.
 
@@ -58,11 +58,11 @@ For example, a native app failing to resolve a database package is not only a mo
 
 When you review a lesson with `fixmind review`, Fixmind sets the next review date with an adaptive, SM-2-style schedule. Each lesson tracks an ease factor that reflects how consistently you have known it:
 
-| Understanding | First pass | After that |
-|---|---|---|
-| `understood` | 7 days | last interval x ease, capped at 60 days. |
-| `partial` | 3 days | last interval x ease, capped at 14 days. |
-| `copied_blindly` | Always 1 day, and the interval ladder resets. | |
+| Understanding    | First pass                                    | After that                               |
+| ---------------- | --------------------------------------------- | ---------------------------------------- |
+| `understood`     | 7 days                                        | last interval x ease, capped at 60 days. |
+| `partial`        | 3 days                                        | last interval x ease, capped at 14 days. |
+| `copied_blindly` | Always 1 day, and the interval ladder resets. |                                          |
 
 The ease factor starts at 2.5, moves up 0.1 for `understood`, down 0.14 for `partial`, and down 0.54 for `copied_blindly`, and never drops below 1.3. Because a lapse resets the interval ladder and lowers the ease factor, a lesson that once burned you climbs back to long intervals more slowly than one you consistently nail. A newly saved lesson is always due the next day.
 
