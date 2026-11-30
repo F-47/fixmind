@@ -9,7 +9,14 @@ import {
 import { lessonSectionHeading } from "@/components/lesson/lessonStyles";
 import { cn } from "@/components/shared/cn";
 import { MarkdownText } from "@/components/shared/MarkdownText";
+import { SelectInput } from "@/components/shared/SelectInput";
 import type { DashboardLesson, Understanding } from "@/lib/types";
+
+const REVIEW_RESULT_OPTIONS = [
+  ["", "Choose result"],
+  ["understood", "Learned"],
+  ["partial", "Not learned"],
+] as const;
 
 interface Props {
   lesson: DashboardLesson;
@@ -197,15 +204,14 @@ export function LessonQuestionsSection({
           </p>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
-              <select
-                className="border border-line bg-surface p-2.5 text-ink outline-none focus:border-accent"
+              <SelectInput
+                className="min-w-48"
+                ariaLabel="Review result"
                 value={understanding}
-                onChange={(event) => setUnderstanding(event.target.value as Understanding | "")}
-              >
-                <option value="">Choose result</option>
-                <option value="understood">Learned</option>
-                <option value="partial">Not learned</option>
-              </select>
+                onChange={(value) => setUnderstanding(value as Understanding | "")}
+                options={REVIEW_RESULT_OPTIONS}
+                highlighted={understanding !== ""}
+              />
               <button
                 type="button"
                 className="cursor-pointer border-0 bg-accent px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-page disabled:opacity-50"

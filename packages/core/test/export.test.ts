@@ -220,3 +220,27 @@ test("lessonsToAnki escapes user text before enabling html", () => {
   assert.match(back, /<b>Use &lt;main&gt; &amp; friends<\/b>/);
   assert.doesNotMatch(back, /<main>/);
 });
+
+test("lessonToMarkdown includes the article sections only when present", () => {
+  const withSections = lessonToMarkdown(
+    lesson({
+      context: "A dark-mode site flashed the light theme.",
+      conceptExplanation: "Server rendering cannot see localStorage.",
+      howToSpot: "A flash plus a hydration warning.",
+      relatedPitfalls: "Reading window during render.",
+    }),
+  );
+  for (const heading of [
+    "## The situation",
+    "## How it really works",
+    "## How to spot it next time",
+    "## Where else this bites",
+  ]) {
+    assert.ok(withSections.includes(heading), `missing ${heading}`);
+  }
+  assert.ok(withSections.indexOf("## The situation") < withSections.indexOf("## Problem"));
+
+  const without = lessonToMarkdown(lesson());
+  assert.ok(!without.includes("## The situation"));
+  assert.ok(!without.includes("## How it really works"));
+});

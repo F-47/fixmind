@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { decrypt, deriveKey, encrypt, generateSalt } from "./crypto.js";
+import { decrypt, deriveKey, encrypt, generateSalt, MIN_PASSPHRASE_LENGTH } from "./crypto.js";
 import { dataDirectory } from "./paths.js";
-import type { LessonStore } from "./storage.js";
+import { type LessonStore, toSyncPayload } from "./storage.js";
 import {
   createSupabaseBackend,
   PRICING_URL,
@@ -21,6 +21,57 @@ export type {
 } from "./sync-backend.js";
 
 const VERIFIER_PLAINTEXT = "fixmind-sync-verify";
+
+const REQUIRED_TEXT_FIELDS = [
+  "id",
+  "createdAt",
+  "updatedAt",
+  "tool",
+  "projectPath",
+  "title",
+  "originalPrompt",
+  "problem",
+  "mistake",
+  "rootCause",
+  "fixSummary",
+  "understanding",
+  "nextReviewAt",
+  "status",
+] as const;
+const OPTIONAL_TEXT_FIELDS = [
+  "takeaway",
+  "mistakePattern",
+  "whenNotApplicable",
+  "codeExample",
+  "badCodeExample",
+  "goodCodeExample",
+  "codeExplanation",
+  "practiceTask",
+  "sourceDiff",
+  "supersededBy",
+  "supersedes",
+  "supersedeReason",
+  "context",
+  "conceptExplanation",
+  "howToSpot",
+  "relatedPitfalls",
+] as const;
+const ARRAY_FIELDS = ["concepts", "filesChanged", "reviewQuestions", "tags"] as const;
+
+export function isSyncedLesson(value: unknown): value is Lesson {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    REQUIRED_TEXT_FIELDS.every((field) => typeof record[field] === "string") &&
+    OPTIONAL_TEXT_FIELDS.every(
+      (field) =>
+        record[field] === undefined || record[field] === null || typeof record[field] === "string",
+    ) &&
+    ARRAY_FIELDS.every((field) => Array.isArray(record[field])) &&
+    typeof record.reviewCount === "number" &&
+    Number.isFinite(record.reviewCount)
+  );
+}
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
 export { PRICING_URL };
@@ -53,8 +104,12 @@ function readSyncConfig(): SyncConfig | undefined {
 }
 
 function writeSyncConfig(config: SyncConfig): void {
-  fs.mkdirSync(path.dirname(syncConfigPath()), { recursive: true });
-  fs.writeFileSync(syncConfigPath(), `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  fs.mkdirSync(path.dirname(syncConfigPath()), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(syncConfigPath(), `${JSON.stringify(config, null, 2)}\n`, {
+    encoding: "utf8",
+    mode: 0o600,
+  });
+  fs.chmodSync(syncConfigPath(), 0o600);
 }
 
 export interface LoginResult {
@@ -93,7 +148,7 @@ export interface SyncEngine {
   logout(): void;
   status(): Promise<SyncStatus>;
   push(): Promise<{ pushed: number }>;
-  pull(): Promise<{ pulled: number; applied: number }>;
+  pull(): Promise<{ pulled: number; applied: number; skipped: number }>;
   run(): Promise<{ pushed: number; pulled: number; applied: number }>;
 }
 
@@ -215,7 +270,7 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
     if (lessons.length === 0) return 0;
 
     const rows: SyncRow[] = lessons.map((lesson) => {
-      const { ciphertext, iv } = encrypt(JSON.stringify(lesson), key);
+      const { ciphertext, iv } = encrypt(JSON.stringify(toSyncPayload(lesson)), key);
       return { lessonId: lesson.id, ciphertext, iv, updatedAt: lesson.updatedAt };
     });
     await activeBackend.upsertLessons(config.userId, session, rows);
@@ -308,6 +363,11 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
       return { key: localKey, salt: local.salt };
     }
 
+    if ([...passphrase].length < MIN_PASSPHRASE_LENGTH) {
+      throw new Error(
+        `Choose a sync passphrase of at least ${MIN_PASSPHRASE_LENGTH} characters. A short phrase of a few words works well.`,
+      );
+    }
     const salt = generateSalt();
     const key = deriveKey(passphrase, salt);
     await remoteSetup(key, salt);
@@ -559,27 +619,32 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
         );
         if (rows.length === 0) {
           markSyncSuccess();
-          return { pulled: 0, applied: 0 };
+          return { pulled: 0, applied: 0, skipped: 0 };
         }
 
         let applied = 0;
+        let skipped = 0;
         let newest = config.lastPulledAt ?? EPOCH;
         const remoteSnapshots = { ...(config.remoteSnapshots ?? {}) };
         for (const row of rows) {
-          const lesson = JSON.parse(
+          if (row.updatedAt > newest) newest = row.updatedAt;
+          const lesson: unknown = JSON.parse(
             decrypt({ iv: row.iv, ciphertext: row.ciphertext }, key),
-          ) as Lesson;
+          );
+          if (!isSyncedLesson(lesson)) {
+            skipped += 1;
+            continue;
+          }
           const local = store.get(lesson.id);
           if (!local || lesson.updatedAt > local.updatedAt) {
             store.upsertFromRemote(lesson);
             applied += 1;
             remoteSnapshots[lesson.id] = lesson.updatedAt;
           }
-          if (row.updatedAt > newest) newest = row.updatedAt;
         }
         writeSyncConfig({ ...config, lastPulledAt: newest, remoteSnapshots });
         markSyncSuccess({ lastPulledAt: newest, remoteSnapshots });
-        return { pulled: rows.length, applied };
+        return { pulled: rows.length, applied, skipped };
       } catch (error) {
         markSyncError(error);
         throw error;

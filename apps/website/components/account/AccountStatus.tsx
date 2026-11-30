@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { supabase } from "@/lib/supabase";
 import { isEntitlementActive, useEntitlementQuery, useLessonCountQuery } from "@/services/queries";
 import { CommandCard } from "./CommandCard";
+import { ManageSubscriptionLink } from "./ManageSubscriptionLink";
 
 function capitalize(value: string): string {
   return value.length > 0 ? value[0].toUpperCase() + value.slice(1) : value;
@@ -55,6 +56,44 @@ function StatCard({ icon, label, value, accent }: StatCardProps) {
   );
 }
 
+function formatPeriodEnd(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return null;
+  return new Date(time).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+function BillingCard({
+  active,
+  pastDue,
+  periodEnd,
+}: {
+  active: boolean;
+  pastDue: boolean;
+  periodEnd?: string | null;
+}) {
+  const paidThrough = formatPeriodEnd(periodEnd);
+  return (
+    <div className="mt-6 rounded-xl border border-line bg-bg/35 p-4">
+      <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted">Billing</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        {active
+          ? `${paidThrough ? `Paid through ${paidThrough}. ` : ""}You can cancel any time. Sync stays on until the end of the period you've paid for, and your local lessons are never affected.`
+          : pastDue
+            ? "Your last payment didn't go through. Update your payment method to turn sync back on, or cancel if you no longer need it."
+            : "Your subscription has ended. You can still view past invoices and billing details."}
+      </p>
+      <div className="mt-3">
+        <ManageSubscriptionLink />
+      </div>
+    </div>
+  );
+}
+
 export function AccountStatus({ session }: { session: Session }) {
   const entitlementQuery = useEntitlementQuery(session.user.id);
   const lessonCountQuery = useLessonCountQuery(session.user.id);
@@ -70,6 +109,7 @@ export function AccountStatus({ session }: { session: Session }) {
         ? "active"
         : "inactive";
   const planName = entitlement?.plan ? capitalize(entitlement.plan) : "Free";
+  const pastDue = state === "inactive" && entitlement?.status === "past_due";
   const syncEnabled = state === "active";
 
   const statusTitle =
@@ -79,7 +119,9 @@ export function AccountStatus({ session }: { session: Session }) {
         ? `${planName} plan active`
         : state === "free"
           ? "Free plan active"
-          : "No active paid plan";
+          : pastDue
+            ? "Payment needs attention"
+            : "No active paid plan";
   const statusBody =
     state === "loading"
       ? "Loading your subscription details."
@@ -87,7 +129,9 @@ export function AccountStatus({ session }: { session: Session }) {
         ? "Encrypted sync is enabled for this account."
         : state === "free"
           ? "You can use fixmind locally on this machine without a subscription."
-          : "Your previous plan is no longer active. This account still works locally. Upgrade again if you want sync.";
+          : pastDue
+            ? "Sync is paused until your payment method is updated. Your local lessons are unaffected."
+            : "Your previous plan is no longer active. This account still works locally. Upgrade again if you want sync.";
   const lessonCountLabel = syncEnabled
     ? lessonCount === undefined
       ? "Loading lessons..."
@@ -180,6 +224,14 @@ export function AccountStatus({ session }: { session: Session }) {
             </span>
           </InfoPill>
         </div>
+
+        {(state === "active" || state === "inactive") && (
+          <BillingCard
+            active={state === "active"}
+            pastDue={pastDue}
+            periodEnd={entitlement?.currentPeriodEnd}
+          />
+        )}
 
         <div className="mt-6 rounded-xl border border-line bg-bg/35 p-4">
           <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-muted">CLI access</p>

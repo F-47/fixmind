@@ -5,14 +5,13 @@
 
 Fixmind is a local-first CLI and MCP server. It records short learning lessons after meaningful coding fixes, then reuses reviewed lessons as memory when a new task looks familiar. Everything stays on your machine and connects to your AI agents through the Model Context Protocol (MCP).
 
-## What's new in 1.0.29
+## What's new in 1.0.30
 
-- The dashboard now has a dedicated review inbox for due lessons, so the next action is visible without digging through the full lesson list.
-- Memory retrieval now returns ranked lessons with matched fields, matched terms, and a short explanation for why each result matched.
-- Lesson quality feedback now includes field-level hints and autofill suggestions when a lesson is weak.
-- Reusable lesson templates now cover architecture boundary, stale state, async timing, off-by-one, and null guard bugs.
-- Practice mode now prefers believable MCQ distractors from similar lessons and falls back to free response when it cannot build a strong question.
-- Proactive memory warnings now compare mistake pattern, changed files, concepts, tags, tool, and overlapping terms while excluding the current and inactive lessons.
+- Lessons read like short articles: context, how the concept really works, how to spot it next time, and related pitfalls, so a lesson still teaches the idea after you've forgotten the project.
+- The dashboard renders lessons as an article, and review mode hides the answer sections until you reveal them.
+- The 15 starter lessons are rewritten in the new format.
+- Clearing a lesson section on one device now clears it on every synced device.
+- Security hardening: the local dashboard rejects DNS-rebinding requests, new sync accounts use stronger key derivation and a 12-character passphrase, and the data directory and sync key file are owner-only.
 
 ## Features
 

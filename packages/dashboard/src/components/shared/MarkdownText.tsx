@@ -44,6 +44,8 @@ export function MarkdownText({ children, className }: MarkdownTextProps) {
               {content}
             </a>
           ),
+          img: ({ alt }) =>
+            alt ? <span className="text-muted italic">[image: {alt}]</span> : null,
           pre: ({ children: content }) => (
             <pre className="mt-3 overflow-x-auto border border-line bg-surface p-4 font-mono text-sm leading-relaxed">
               {content}

@@ -2,16 +2,44 @@
 
 All notable changes to the `fixmind` package are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [1.0.30]
 
 ### Added
 
 - Dashboard-native desktop update flow: a "Check updates" navbar button (desktop shell only) opens an app-update modal with live download progress, install-and-restart, and a Later option, replacing the unreachable splash-card updater UI.
 - Desktop update diagnostics: every update check, download milestone, and failure is now recorded in the desktop log (`updater_log` command plus a startup line logging the configured updater endpoints).
+- Article-style lessons. Lessons gain four teaching sections — context, concept explanation, how to spot it, and related pitfalls — so a lesson still teaches the idea weeks later, after the project details are forgotten. The MCP `save_lesson` tool requires the first three, `fixmind save` and `fixmind edit` accept `--context`, `--concept-explanation`, `--how-to-spot`, and `--related-pitfalls`, and Markdown export includes them. Search, memory ranking, and the dashboard filter cover the new sections.
+- New lesson quality warnings flag project file paths, one-line concept explanations, missing teaching sections, and overly long code examples.
+- FAQ and sync setup docs explain how to manage or cancel a Pro subscription.
+
+### Changed
+
+- The dashboard renders lessons as an article, with project-specific details in a collapsed section. Review mode keeps the takeaway, fix, and how-to-spot sections hidden until you reveal the answer.
+- The 15 starter lessons are rewritten in the article format.
+- The review result picker uses the same styled dropdown as the dashboard filters.
+- Lesson sync now carries cleared teaching sections, so clearing a section on one device clears it everywhere. Lessons re-pushed by an older client that doesn't know the sections keep the stored values.
+- The lessons database migrates to add the teaching sections and rebuild the search index. SQLite builds without FTS5 now migrate cleanly and fall back to plain search.
 
 ### Fixed
 
 - Removed the splash update UI that was destroyed by the dashboard navigation and the "Check for updates" entry point users never saw on healthy boots.
+- The "mutable default" starter lesson described Python semantics as JavaScript.
+- Search terms containing `%` or `_` are matched literally instead of as wildcards.
+- Pulled lessons are shape-checked; malformed rows are skipped and reported instead of breaking the pull.
+- Long hyphenated text no longer makes lesson validation slow down quadratically.
+- "Relevant memory found" no longer flags unrelated lessons that only share the same AI tool and common words; a match now needs a shared mistake pattern, file, concept, or tag.
+- The "Key difference" note under code examples renders Markdown instead of showing raw backticks.
+- The memory panel reads "1 prior lesson matches" instead of "1 prior lesson match".
+
+### Security
+
+- The local dashboard API rejects requests whose `Host` is not `127.0.0.1` or `localhost`, closing DNS-rebinding reads. Same-origin `localhost` writes are still accepted.
+- New sync accounts derive their key with stronger scrypt settings (N=2^17) stored alongside the salt, and require a 12-character passphrase (counted in characters). Existing accounts keep their current key. Server-supplied scrypt settings are capped.
+- Encrypted sync payloads must carry a full 16-byte AES-GCM auth tag and a well-formed IV; truncated tags are rejected.
+- The data directory is created with owner-only permissions (0700), and `sync.json`, which holds the derived key, is written 0600.
+- Images in lesson Markdown render as alt text instead of loading remote URLs in the dashboard.
+- The four teaching sections have length caps in the MCP schema and in lesson validation.
+- Dependencies updated: `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7; `npm audit` reports no vulnerabilities.
 
 
 ## [1.0.29]

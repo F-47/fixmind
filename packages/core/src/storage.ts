@@ -39,6 +39,19 @@ export interface LessonStore {
   close(): void;
 }
 
+export const ARTICLE_FIELDS = [
+  "context",
+  "conceptExplanation",
+  "howToSpot",
+  "relatedPitfalls",
+] as const;
+
+export function toSyncPayload(lesson: Lesson): Record<string, unknown> {
+  const payload: Record<string, unknown> = { ...lesson };
+  for (const field of ARTICLE_FIELDS) payload[field] = lesson[field] ?? null;
+  return payload;
+}
+
 interface RawRow {
   id: string;
   created_at: string;
@@ -51,6 +64,10 @@ interface RawRow {
   mistake: string;
   root_cause: string;
   fix_summary: string;
+  context: string | null;
+  concept_explanation: string | null;
+  how_to_spot: string | null;
+  related_pitfalls: string | null;
   takeaway: string | null;
   mistake_pattern: string | null;
   when_not_applicable: string | null;
@@ -77,7 +94,7 @@ interface RawRow {
 
 export function initializeDataDirectory(): { directory: string; database: string; config: string } {
   const directory = dataDirectory();
-  fs.mkdirSync(directory, { recursive: true });
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const config = configPath();
   if (!fs.existsSync(config)) {
     fs.writeFileSync(config, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`, "utf8");
@@ -86,7 +103,7 @@ export function initializeDataDirectory(): { directory: string; database: string
 }
 
 export function createLessonStore(filePath = databasePath()): LessonStore {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(filePath);
   // Let a concurrent CLI/desktop writer finish before surfacing SQLITE_BUSY.
   db.exec("PRAGMA busy_timeout = 5000");
@@ -102,6 +119,10 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
     "mistake_pattern",
     "concepts",
     "tags",
+    "context",
+    "concept_explanation",
+    "how_to_spot",
+    "related_pitfalls",
   ] as const;
 
   const MEMORY_TEXT_COLUMNS = [
@@ -116,9 +137,14 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
     "concepts",
     "files_changed",
     "tags",
+    "context",
+    "concept_explanation",
+    "how_to_spot",
+    "related_pitfalls",
   ] as const;
 
   const ftsPhrase = (text: string): string => `"${text.replace(/"/g, '""')}"`;
+  const containsPattern = (text: string): string => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
   const countOf = (sql: string, ...args: Array<string | number>): number => {
     const row = db.prepare(sql).get(...args) as unknown as { count: number };
@@ -140,6 +166,10 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
         mistake: input.mistake,
         rootCause: input.rootCause,
         fixSummary: input.fixSummary,
+        context: input.context,
+        conceptExplanation: input.conceptExplanation,
+        howToSpot: input.howToSpot,
+        relatedPitfalls: input.relatedPitfalls,
         takeaway: input.takeaway,
         mistakePattern: input.mistakePattern,
         whenNotApplicable: input.whenNotApplicable,
@@ -172,9 +202,11 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
           when_not_applicable, concepts, files_changed, code_example, bad_code_example,
           good_code_example, code_explanation, practice_task, review_questions,
           understanding, next_review_at, review_count, source_diff, tags,
-          status, superseded_by, supersedes, supersede_reason
+          status, superseded_by, supersedes, supersede_reason,
+          context, concept_explanation, how_to_spot, related_pitfalls
         ) VALUES (
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL,
+          ?, ?, ?, ?
         )
       `).run(
         lesson.id,
@@ -205,6 +237,10 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
         lesson.sourceDiff ?? null,
         JSON.stringify(lesson.tags),
         lesson.status,
+        lesson.context ?? null,
+        lesson.conceptExplanation ?? null,
+        lesson.howToSpot ?? null,
+        lesson.relatedPitfalls ?? null,
       );
 
       if (input.supersedesLessonId && this.get(input.supersedesLessonId)) {
@@ -264,8 +300,8 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
       const patterns: string[] = [];
       for (const term of terms) {
         for (const column of MEMORY_TEXT_COLUMNS) {
-          likes.push(`lower(${column}) LIKE ?`);
-          patterns.push(`%${term}%`);
+          likes.push(`lower(${column}) LIKE ? ESCAPE '\\'`);
+          patterns.push(containsPattern(term));
         }
       }
       return (
@@ -326,9 +362,11 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
           when_not_applicable, concepts, files_changed, code_example, bad_code_example,
           good_code_example, code_explanation, practice_task, review_questions,
           understanding, next_review_at, review_count, source_diff, tags,
-          status, superseded_by, supersedes, supersede_reason, ease, last_interval_days
+          status, superseded_by, supersedes, supersede_reason, ease, last_interval_days,
+          context, concept_explanation, how_to_spot, related_pitfalls
         ) VALUES (
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?
         )
         ON CONFLICT(id) DO UPDATE SET
           created_at=excluded.created_at, updated_at=excluded.updated_at, tool=excluded.tool,
@@ -344,7 +382,11 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
           source_diff=excluded.source_diff, tags=excluded.tags, status=excluded.status,
           superseded_by=excluded.superseded_by, supersedes=excluded.supersedes,
           supersede_reason=excluded.supersede_reason,
-          ease=excluded.ease, last_interval_days=excluded.last_interval_days
+          ease=excluded.ease, last_interval_days=excluded.last_interval_days,
+          context=CASE WHEN ? THEN excluded.context ELSE lessons.context END,
+          concept_explanation=CASE WHEN ? THEN excluded.concept_explanation ELSE lessons.concept_explanation END,
+          how_to_spot=CASE WHEN ? THEN excluded.how_to_spot ELSE lessons.how_to_spot END,
+          related_pitfalls=CASE WHEN ? THEN excluded.related_pitfalls ELSE lessons.related_pitfalls END
       `).run(
         lesson.id,
         lesson.createdAt,
@@ -379,14 +421,19 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
         lesson.supersedeReason ?? null,
         lesson.ease ?? DEFAULT_EASE,
         lesson.lastIntervalDays ?? null,
+        lesson.context ?? null,
+        lesson.conceptExplanation ?? null,
+        lesson.howToSpot ?? null,
+        lesson.relatedPitfalls ?? null,
+        ...ARTICLE_FIELDS.map((field) => (Object.hasOwn(lesson, field) ? 1 : 0)),
       );
     },
 
     search(query: string, options: { includeSuperseded?: boolean } = {}): Lesson[] {
       const needle = query.toLowerCase();
-      const pattern = `%${needle}%`;
+      const pattern = containsPattern(needle);
       const patterns = Array<string>(SEARCH_COLUMNS.length).fill(pattern);
-      const textWhere = SEARCH_COLUMNS.map((c) => `lower(${c}) LIKE ?`).join(" OR ");
+      const textWhere = SEARCH_COLUMNS.map((c) => `lower(${c}) LIKE ? ESCAPE '\\'`).join(" OR ");
       const statusFilter = options.includeSuperseded ? "" : " AND status != 'superseded'";
 
       if (ftsEnabled && needle.trim().length >= 3) {
@@ -482,6 +529,10 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
         "goodCodeExample",
         "codeExplanation",
         "practiceTask",
+        "context",
+        "conceptExplanation",
+        "howToSpot",
+        "relatedPitfalls",
       ] as const;
       const optCols: Record<(typeof optFields)[number], string> = {
         takeaway: "takeaway",
@@ -492,6 +543,10 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
         goodCodeExample: "good_code_example",
         codeExplanation: "code_explanation",
         practiceTask: "practice_task",
+        context: "context",
+        conceptExplanation: "concept_explanation",
+        howToSpot: "how_to_spot",
+        relatedPitfalls: "related_pitfalls",
       };
       const codeFs = new Set<string>(["codeExample", "badCodeExample", "goodCodeExample"]);
       for (const f of optFields) {
@@ -607,6 +662,10 @@ function fromDb(row: RawRow): Lesson {
     mistake: row.mistake,
     rootCause: row.root_cause,
     fixSummary: row.fix_summary,
+    context: row.context ?? undefined,
+    conceptExplanation: row.concept_explanation ?? undefined,
+    howToSpot: row.how_to_spot ?? undefined,
+    relatedPitfalls: row.related_pitfalls ?? undefined,
     takeaway: row.takeaway ?? undefined,
     mistakePattern: row.mistake_pattern ?? undefined,
     whenNotApplicable: row.when_not_applicable ?? undefined,
