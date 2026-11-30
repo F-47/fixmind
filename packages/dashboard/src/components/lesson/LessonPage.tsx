@@ -1,5 +1,5 @@
-import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { LessonCodeSection } from "@/components/lesson/LessonCodeSection";
 import { LessonHeader } from "@/components/lesson/LessonHeader";
 import { LessonQuestionsSection } from "@/components/lesson/LessonQuestionsSection";
@@ -67,24 +67,22 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           <ArrowLeft className="size-3.5" />
           Back to dashboard
         </button>
-        <LessonHeader lesson={lesson} />
+        <LessonHeader lesson={lesson} reviewMode={reviewMode} />
 
-        {lesson.originalPrompt && (
-          <>
-            <h2 className={lessonSectionHeading}>The prompt</h2>
-            <MarkdownText className="border-l-2 border-line pl-4 text-base leading-relaxed text-muted italic">
-              {lesson.originalPrompt}
-            </MarkdownText>
-          </>
+        {lesson.context && (
+          <ArticleSection title="The situation">
+            <MarkdownText className={proseClass}>{lesson.context}</MarkdownText>
+          </ArticleSection>
         )}
 
-        <h2 className={lessonSectionHeading}>What broke</h2>
-        <MarkdownText className="text-base leading-relaxed">{lesson.problem}</MarkdownText>
+        <ArticleSection title={lesson.context ? "What went wrong" : "What broke"}>
+          <MarkdownText className={proseClass}>{lesson.problem}</MarkdownText>
+        </ArticleSection>
 
         <LessonRecallBlock
           title="Why it happened"
-          prompt="Before reading on: what was the mistake, and - more importantly - what was the root cause behind it (not just the symptom)?"
-          referenceText={`${lesson.mistake} ${lesson.rootCause} ${lesson.fixSummary}`}
+          prompt="Before reading on: why did this happen? Explain the underlying mechanism in your own words, not just the symptom."
+          referenceText={`${lesson.mistake} ${lesson.conceptExplanation ?? ""} ${lesson.rootCause}`}
           reviewMode={reviewMode}
           answer={answers.__rootCause ?? ""}
           onAnswerChange={(value) => setAnswers((prev) => ({ ...prev, __rootCause: value }))}
@@ -99,35 +97,42 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           onCheck={(value) => setSelfChecks((prev) => ({ ...prev, __rootCause: value }))}
           reveal={
             <div className="grid gap-5">
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-                  What went wrong
-                </div>
-                <MarkdownText className="mt-1.5 text-base leading-relaxed">
-                  {lesson.mistake}
-                </MarkdownText>
-              </div>
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-                  Root cause
-                </div>
-                <MarkdownText className="mt-1.5 text-base leading-relaxed">
-                  {lesson.rootCause}
-                </MarkdownText>
-              </div>
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-                  Why the fix works
-                </div>
-                <MarkdownText className="mt-1.5 text-base leading-relaxed">
-                  {lesson.fixSummary}
-                </MarkdownText>
-              </div>
+              <LabeledProse label="The mistake">{lesson.mistake}</LabeledProse>
+              {lesson.conceptExplanation && (
+                <LabeledProse label="How it really works">{lesson.conceptExplanation}</LabeledProse>
+              )}
+              <LabeledProse label={lesson.conceptExplanation ? "Why it broke here" : "Root cause"}>
+                {lesson.rootCause}
+              </LabeledProse>
             </div>
           }
         />
 
-        <LessonCodeSection lesson={lesson} />
+        {reviewMode && !revealed.__rootCause ? (
+          <p className="mt-8 border-t border-line pt-6 text-sm leading-relaxed text-muted">
+            The fix, how to spot this bug, and where else it bites appear once you reveal the answer
+            above.
+          </p>
+        ) : (
+          <>
+            <ArticleSection title="The fix">
+              <MarkdownText className={proseClass}>{lesson.fixSummary}</MarkdownText>
+              <LessonCodeSection lesson={lesson} />
+            </ArticleSection>
+
+            {lesson.howToSpot && (
+              <ArticleSection title="How to spot it next time">
+                <MarkdownText className={proseClass}>{lesson.howToSpot}</MarkdownText>
+              </ArticleSection>
+            )}
+
+            {lesson.relatedPitfalls && (
+              <ArticleSection title="Where else this bites">
+                <MarkdownText className={proseClass}>{lesson.relatedPitfalls}</MarkdownText>
+              </ArticleSection>
+            )}
+          </>
+        )}
 
         <LessonRecallBlock
           title="When this doesn't apply"
@@ -151,19 +156,6 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           }
         />
 
-        {lesson.filesChanged.length > 0 && (
-          <>
-            <h2 className={lessonSectionHeading}>Files involved</h2>
-            <div className="flex flex-wrap gap-2">
-              {lesson.filesChanged.map((file) => (
-                <span className={lessonTagClass} key={file}>
-                  {file}
-                </span>
-              ))}
-            </div>
-          </>
-        )}
-
         <LessonQuestionsSection
           lesson={lesson}
           reviewMode={reviewMode}
@@ -180,7 +172,67 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           selfChecks={selfChecks}
           setSelfChecks={setSelfChecks}
         />
+
+        <ProjectDetails lesson={lesson} />
       </article>
     </section>
+  );
+}
+
+const proseClass = "text-base leading-relaxed";
+
+function ArticleSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <h2 className={lessonSectionHeading}>{title}</h2>
+      {children}
+    </>
+  );
+}
+
+function LabeledProse({ label, children }: { label: string; children: string }) {
+  return (
+    <div>
+      <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{label}</div>
+      <MarkdownText className={`mt-1.5 ${proseClass}`}>{children}</MarkdownText>
+    </div>
+  );
+}
+
+function ProjectDetails({ lesson }: { lesson: DashboardLesson }) {
+  if (!lesson.originalPrompt && lesson.filesChanged.length === 0) return null;
+  return (
+    <details className="group mt-10 border-t border-line pt-6">
+      <summary className="flex cursor-pointer list-none items-center gap-2 font-mono text-[11px] uppercase tracking-[.18em] text-muted transition hover:text-ink">
+        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+        Project details
+      </summary>
+      <div className="mt-5 grid gap-6">
+        {lesson.originalPrompt && (
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
+              Original prompt
+            </div>
+            <MarkdownText className="mt-2 border-l-2 border-line pl-4 text-sm leading-relaxed text-muted italic">
+              {lesson.originalPrompt}
+            </MarkdownText>
+          </div>
+        )}
+        {lesson.filesChanged.length > 0 && (
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
+              Files involved
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {lesson.filesChanged.map((file) => (
+                <span className={lessonTagClass} key={file}>
+                  {file}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
   );
 }

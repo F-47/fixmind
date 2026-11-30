@@ -27,6 +27,15 @@ export function lessonToMarkdown(lesson: Lesson): string {
   }
   lines.push("");
 
+  const pushOptionalSection = (heading: string, body: string | undefined): void => {
+    if (!body) return;
+    lines.push(`## ${heading}`);
+    lines.push(body);
+    lines.push("");
+  };
+
+  pushOptionalSection("The situation", lesson.context);
+
   lines.push("## Problem");
   lines.push(lesson.problem);
   lines.push("");
@@ -39,9 +48,14 @@ export function lessonToMarkdown(lesson: Lesson): string {
   lines.push(lesson.rootCause);
   lines.push("");
 
+  pushOptionalSection("How it really works", lesson.conceptExplanation);
+
   lines.push("## Fix");
   lines.push(lesson.fixSummary);
   lines.push("");
+
+  pushOptionalSection("How to spot it next time", lesson.howToSpot);
+  pushOptionalSection("Where else this bites", lesson.relatedPitfalls);
 
   lines.push("## Takeaway");
   lines.push(lesson.takeaway || NOT_CAPTURED);

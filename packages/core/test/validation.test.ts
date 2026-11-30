@@ -12,6 +12,12 @@ function lesson(overrides: Record<string, unknown> = {}) {
     fixSummary:
       "Moved the localStorage read into a useEffect that runs after mount, so the server and client render identical markup on the first paint.",
     takeaway: "Read browser-only state inside useEffect, after mount.",
+    context:
+      "A site remembered each visitor's theme choice. On first load the page flashed the wrong theme and React logged a hydration warning.",
+    conceptExplanation:
+      "Server-side rendering builds HTML on the server, where browser APIs like localStorage do not exist. The browser then hydrates that HTML by rendering again and expects identical output. Reading localStorage during the first render makes the client output differ from the server's, so React reports a mismatch and repaints.",
+    howToSpot:
+      "A flash of the wrong content on first load plus a hydration mismatch warning. Check whether the first render reads window, document, or localStorage.",
     whenNotApplicable: "Does not apply to values that are identical on server and client.",
     concepts: ["hydration"],
     badCodeExample: "const theme = localStorage.getItem('theme')",
@@ -336,4 +342,94 @@ test("assessLessonQuality rejects review questions phrased as 'how did you fix t
     errors.some((message) => /transfer/i.test(message)),
     errors.join("\n"),
   );
+});
+
+test("assessLessonQuality warns when a lesson would not teach on its own", () => {
+  const missing = assessLessonQuality(
+    lesson({ context: undefined, conceptExplanation: undefined, howToSpot: undefined }),
+  );
+  assert.deepEqual(missing.errors, [], "missing sections never block a save");
+  for (const field of ["context", "conceptExplanation", "howToSpot"]) {
+    assert.ok(
+      missing.fieldHints.some((hint) => hint.field === field),
+      `expected a ${field} hint: ${JSON.stringify(missing.fieldHints)}`,
+    );
+  }
+
+  const shortConcept = assessLessonQuality(lesson({ conceptExplanation: "SSR has no window." }));
+  assert.ok(shortConcept.warnings.some((message) => message.includes("very short")));
+});
+
+test("assessLessonQuality warns when context leans on project files", () => {
+  for (const context of [
+    "The bug was in src/features/account/hooks.ts when loading the profile.",
+    "ProfileCard.tsx showed undefined for the user's name.",
+  ]) {
+    const result = assessLessonQuality(lesson({ context }));
+    assert.ok(
+      result.warnings.some((message) => message.includes("mentions project files")),
+      `expected a project-file warning for: ${context}`,
+    );
+  }
+  const changedFile = assessLessonQuality(
+    lesson({
+      context: "The settings_panel.ex module showed stale values after saving.",
+      filesChanged: ["lib/settings_panel.ex"],
+    }),
+  );
+  assert.ok(changedFile.warnings.some((message) => message.includes("mentions project files")));
+});
+
+test("assessLessonQuality warns when a code example looks like pasted project code", () => {
+  const longExample = Array.from(
+    { length: 40 },
+    (_, index) => `const line${index} = ${index};`,
+  ).join("\n");
+  const result = assessLessonQuality(lesson({ badCodeExample: longExample }));
+  assert.ok(result.warnings.some((message) => message.includes("minimal, standalone example")));
+});
+
+test("assessLessonQuality does not mistake framework names for project files", () => {
+  const result = assessLessonQuality(
+    lesson({
+      context:
+        "A Next.js page served by a Node.js server read localStorage during render and flashed the wrong theme.",
+    }),
+  );
+  assert.ok(
+    !result.warnings.some((message) => message.includes("mentions project files")),
+    result.warnings.join("\n"),
+  );
+});
+
+test("assessLessonQuality also checks the autofilled codeExample for pasted project code", () => {
+  const longExample = Array.from(
+    { length: 40 },
+    (_, index) => `const line${index} = ${index};`,
+  ).join("\n");
+  const result = assessLessonQuality(lesson({ codeExample: longExample }));
+  assert.ok(result.warnings.some((message) => message.includes("codeExample is longer than")));
+});
+
+test("assessLessonQuality stays fast on long hyphenated context", () => {
+  const input = lesson();
+  input.context = "a-".repeat(20_000);
+  const started = performance.now();
+  assessLessonQuality(input);
+  assert.ok(
+    performance.now() - started < 250,
+    "file-name detection must not backtrack quadratically",
+  );
+});
+
+test("validateLessonInput rejects teaching sections above their length cap", () => {
+  assert.throws(
+    () => lesson({ context: "x".repeat(1501) }),
+    /context must be at most 1500 characters/,
+  );
+  assert.throws(
+    () => lesson({ conceptExplanation: "x".repeat(5001) }),
+    /conceptExplanation must be at most 5000 characters/,
+  );
+  assert.doesNotThrow(() => lesson({ context: "x".repeat(1500) }));
 });

@@ -73,6 +73,10 @@ async function handleRequest(
   response: ServerResponse,
 ): Promise<void> {
   try {
+    if (!hasTrustedHost(request)) {
+      sendJson(response, 403, { error: "Untrusted request host." });
+      return;
+    }
     const url = new URL(request.url ?? "/", `http://${HOST}`);
     if (request.method === "GET" && url.pathname === "/api/health") {
       sendJson(response, 200, { service: "fixmind-dashboard" });
@@ -197,11 +201,20 @@ function authorizeApiRequest(request: IncomingMessage, sessionToken: string | un
   return request.headers.authorization === `Bearer ${sessionToken}`;
 }
 
+const TRUSTED_HOSTNAMES = new Set([HOST, "localhost"]);
+
+function hasTrustedHost(request: IncomingMessage): boolean {
+  const host = request.headers.host;
+  if (!host) return false;
+  const match = /^([^:]+)(?::\d+)?$/.exec(host);
+  return match !== null && TRUSTED_HOSTNAMES.has(match[1].toLowerCase());
+}
+
 function hasTrustedOrigin(request: IncomingMessage): boolean {
   const origin = request.headers.origin;
   if (!origin) return true;
   const host = request.headers.host;
-  return host !== undefined && origin === `http://${host}` && host.startsWith(`${HOST}:`);
+  return host !== undefined && origin === `http://${host}` && hasTrustedHost(request);
 }
 
 async function saveReview(

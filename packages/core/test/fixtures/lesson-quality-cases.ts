@@ -22,6 +22,12 @@ export const lessonQualityCases: LessonQualityCase[] = [
     expect: "pass",
     input: {
       title: "Fix theme flash from reading localStorage during SSR",
+      context:
+        "A site offered a dark mode that remembered the visitor's choice. On every page load the light theme flashed for a moment before dark mode kicked in.",
+      conceptExplanation:
+        "Server-side rendering produces HTML on the server, where browser APIs like localStorage do not exist, so the server can only render a default. The browser then hydrates that HTML: React renders again on the client and expects the output to match exactly. Reading localStorage during that first render makes the client produce different markup than the server sent, which React reports as a hydration mismatch and repaints.",
+      howToSpot:
+        "A brief flash of the wrong content on first load, plus a hydration mismatch warning in the console. Check whether the first render reads window, document, or localStorage.",
       problem:
         "On first load the page briefly flashed the light theme before snapping to dark, and React logged a hydration mismatch warning.",
       mistake:
@@ -243,6 +249,12 @@ export const lessonQualityCases: LessonQualityCase[] = [
     expect: "pass",
     input: {
       title: "Fix unclickable save button caused by an overlapping overlay",
+      context:
+        "A settings form had a decorative overlay layered over part of the page. The Save button looked normal but clicking it did nothing.",
+      conceptExplanation:
+        "Browsers decide which element receives a click by hit-testing the stacking order: the topmost element under the pointer wins, even if it is transparent. z-index raises an element within its stacking context, so a transparent overlay with a higher z-index sits on top of the button and swallows every click aimed at it. The order styles are declared in a stylesheet has nothing to do with which element is on top.",
+      howToSpot:
+        "A visible control ignores clicks, but keyboard focus and Enter still work. Inspect the element under the pointer in devtools: if it is not the button, something is stacked above it.",
       problem:
         "The 'Save' button on the settings page became unclickable - clicking anywhere on it had no effect.",
       mistake:
@@ -275,6 +287,12 @@ export const lessonQualityCases: LessonQualityCase[] = [
     expect: "pass",
     input: {
       title: "Fix off-by-one when paginating results",
+      context:
+        "Search results were split into pages of a fixed size. Each page quietly showed one result fewer than it should, and those results never appeared on any page.",
+      conceptExplanation:
+        "JavaScript's slice(start, end) uses a half-open range: it includes start and stops just before end. That convention makes page math simple, because one page's end is exactly the next page's start, and end minus start is the number of items. Subtracting 1 from end, as you would for an inclusive range, therefore drops one item from every page.",
+      howToSpot:
+        "Every page is exactly one item short, and the missing items are always the last one of each page. Log the slice bounds and compare end minus start with the page size.",
       problem: "The last item on each page of search results was missing.",
       mistake:
         "Used array.slice(start, start + pageSize - 1) to get a page of results, assuming slice's end index was inclusive.",
@@ -331,6 +349,12 @@ export const lessonQualityCases: LessonQualityCase[] = [
     expect: "pass",
     input: {
       title: "Date equality check always false",
+      context:
+        "An app compared two dates to decide whether two events happened at the same moment. Even identical times were reported as different.",
+      conceptExplanation:
+        "In JavaScript, == and === compare objects by reference: they ask whether both sides are the very same object in memory. A Date is an object, so two separate Date instances are never equal, even when they hold the same timestamp. getTime() returns the timestamp as a number, and numbers are compared by value.",
+      howToSpot:
+        "Equality checks between dates are always false, even when logging both shows the same time. Compare a.getTime() and b.getTime() in the console; if those match while a === b is false, it's reference comparison.",
       problem: "Two dates that represented the same moment were treated as different in the UI.",
       mistake: "Compared two Date objects directly with ==.",
       rootCause:

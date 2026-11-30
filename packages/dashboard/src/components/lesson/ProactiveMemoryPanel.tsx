@@ -21,8 +21,10 @@ export function ProactiveMemoryPanel({ matches, onDismiss, onOpenLesson }: Props
           </div>
           <h2 className="text-2xl font-semibold tracking-tight">Relevant memory found</h2>
           <p className="max-w-2xl text-[15px] leading-relaxed text-muted sm:text-base">
-            {matches.length} prior lesson{matches.length === 1 ? "" : "s"} match this fix. Expand to
-            review them before continuing.
+            {matches.length === 1
+              ? "1 prior lesson matches this fix."
+              : `${matches.length} prior lessons match this fix.`}{" "}
+            Expand to review them before continuing.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

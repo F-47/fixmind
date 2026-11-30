@@ -1,6 +1,6 @@
 {
   "name": "fixmind",
-  "version": "1.0.29",
+  "version": "1.0.30",
   "description": "Local-first learning lessons for developers working with AI coding agents.",
   "type": "module",
   "homepage": "https://fixmind.dev",
@@ -29,9 +29,9 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.5.1",
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@supabase/supabase-js": "^2.45.4",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=22.13.0"

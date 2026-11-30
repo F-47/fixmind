@@ -6,6 +6,17 @@ Saving is best-effort. The MCP server tells the connected client to call `save_l
 
 If the tool is being called but nothing shows up in `fixmind list`, the lesson is probably being rejected by the quality gate, not silently dropped. Check the agent's tool-call result in your AI client's transcript. It tells you which field needs more substance (see [Lesson Schema](lesson-schema.md#quality-gate)).
 
+## How do I cancel Pro?
+
+You can cancel any time, from any device:
+
+1. Sign in at [fixmind.dev/account](https://fixmind.dev/account) and click **Manage or cancel subscription**, or go straight to the billing portal at [polar.sh/fixmind/portal](https://polar.sh/fixmind/portal).
+2. Sign in to the billing portal with the email you subscribed with. From there you can cancel, update your payment method, or download invoices.
+
+After you cancel, sync stays on until the end of the period you've already paid for, then stops. Nothing local is touched: your lessons, reviews, and the dashboard keep working on every machine, offline, for free. Synced copies stay encrypted and are never readable by the server.
+
+If you can't get into the portal, use the [contact form](https://fixmind.dev/contact) and we'll cancel it for you.
+
 ## Where is my data?
 
 Your data lives in `~/.fixmind/learning.db` and `~/.fixmind/config.json`.

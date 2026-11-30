@@ -93,6 +93,10 @@ function matchesText(lesson: DashboardLesson, query: string, terms: string[]): b
       lesson.concepts.join(" "),
       lesson.filesChanged.join(" "),
       lesson.tags.map((tag) => tag.name).join(" "),
+      lesson.context ?? "",
+      lesson.conceptExplanation ?? "",
+      lesson.howToSpot ?? "",
+      lesson.relatedPitfalls ?? "",
     ].join(" "),
   );
   if (terms.length === 0) return haystack.includes(query);

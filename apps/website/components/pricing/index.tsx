@@ -30,6 +30,7 @@ const PLANS: Plan[] = [
     name: "Pro",
     price: "$5",
     unit: "/mo per developer",
+    note: "Cancel anytime",
     status: "available",
     cta: "checkout",
     checkoutUrl: PRO_CHECKOUT_URL,
