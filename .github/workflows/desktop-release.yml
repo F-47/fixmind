@@ -142,6 +142,11 @@ jobs:
         working-directory: apps/desktop
         run: npm run prepare:sidecar
 
+      # XProtect scans the fresh disk image on hosted macOS runners and keeps it busy, so hdiutil cannot eject it.
+      - name: Stop XProtect before DMG bundling
+        if: runner.os == 'macOS'
+        run: sudo pkill -9 XProtect || true
+
       - name: Build signed bundles
         working-directory: apps/desktop
         run: npx tauri build --bundles ${{ matrix.bundles }} --ci --config src-tauri/tauri.release.conf.json
