@@ -47,7 +47,11 @@ Opening `fixmind dashboard` also pulls first, so it is the quickest way to refre
 - `sync push` only works when the account has an active Pro or Team entitlement.
 - `sync pull` only works when the account has an active Pro or Team entitlement.
 - Hosted sync enforces an active, unexpired entitlement in database policy as well as in the client, so removing the client check does not grant sync access. Subscriptions without an expiry remain valid while active.
-- your passphrase stays local, so use the same passphrase on every machine you want to sync.
+- your passphrase stays local, so use the same passphrase on every machine you want to sync. A new sync account needs a passphrase of at least 12 characters; a short phrase of a few words works well. Fixmind cannot recover it for you.
+
+## Canceling
+
+Cancel any time from **Manage or cancel subscription** on your [account page](https://fixmind.dev/account). Sync keeps working until the end of the paid period, and your local lessons are never affected. See [How do I cancel Pro?](faq.md#how-do-i-cancel-pro) for details.
 
 ## If sync is not working
 

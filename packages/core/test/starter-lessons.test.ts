@@ -37,6 +37,23 @@ test("every starter lesson passes the quality gate", () => {
       [],
       `starter lesson "${input.title}" failed the quality gate: ${quality.errors.join("; ")}`,
     );
+    assert.deepEqual(
+      quality.warnings,
+      [],
+      `starter lesson "${input.title}" has quality notices: ${quality.warnings.join("; ")}`,
+    );
+    for (const field of [
+      "context",
+      "conceptExplanation",
+      "howToSpot",
+      "relatedPitfalls",
+    ] as const) {
+      assert.ok(input[field], `starter lesson "${input.title}" is missing ${field}`);
+    }
+    assert.ok(
+      input.reviewQuestions.some((question) => /^Explain to a teammate/.test(question.question)),
+      `starter lesson "${input.title}" needs an explain-it question`,
+    );
   }
 });
 

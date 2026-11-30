@@ -28,6 +28,10 @@ export interface Lesson {
   mistake: string;
   rootCause: string;
   fixSummary: string;
+  context?: string;
+  conceptExplanation?: string;
+  howToSpot?: string;
+  relatedPitfalls?: string;
   takeaway?: string;
   mistakePattern?: string;
   whenNotApplicable?: string;
@@ -61,6 +65,10 @@ export interface LessonInput {
   mistake: string;
   rootCause: string;
   fixSummary: string;
+  context?: string;
+  conceptExplanation?: string;
+  howToSpot?: string;
+  relatedPitfalls?: string;
   takeaway: string;
   mistakePattern?: string;
   whenNotApplicable: string;

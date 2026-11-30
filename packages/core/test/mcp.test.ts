@@ -13,6 +13,15 @@ function runGit(cwd: string, args: string[]): void {
   execFileSync("git", args, { cwd, stdio: "ignore" });
 }
 
+const TEACHING_SECTIONS = {
+  context:
+    "A page remembered a user preference in the browser. On first load it briefly showed the wrong state before correcting itself.",
+  conceptExplanation:
+    "Server rendering produces HTML where browser-only APIs do not exist, so the server renders a default. The browser then hydrates that HTML by rendering again and expects identical output; reading browser state during that first render makes the outputs differ.",
+  howToSpot:
+    "A flash of wrong content on first load plus a hydration mismatch warning in the console.",
+};
+
 function initGitRepo(repoDir: string): void {
   runGit(repoDir, ["init"]);
   runGit(repoDir, ["config", "user.email", "fixmind@example.com"]);
@@ -62,6 +71,7 @@ test("MCP exposes one save tool and persists a lesson", async () => {
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "windsurf",
         projectPath: dataDirectory,
         title: "Understand hydration",
@@ -154,6 +164,7 @@ test("MCP memory returns reviewed active lessons and skips superseded ones", asy
     const result = await client.callTool({
       name: "memory",
       arguments: {
+        ...TEACHING_SECTIONS,
         query: "hydration",
         limit: 5,
       },
@@ -184,6 +195,7 @@ test("MCP infers tool name from MCP client info when omitted", async () => {
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         projectPath: dataDirectory,
         title: "Detect tool from clientInfo",
         problem: "The tool field always defaulted to unknown-ai-tool",
@@ -267,6 +279,7 @@ test("MCP autofills concepts and code context from the current git diff", async 
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: repoDir,
         title: "Keep browser-only state out of SSR",
@@ -325,6 +338,7 @@ test("MCP rejects a mechanical move/extract refactor with no code comparison", a
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Extract option helpers",
@@ -374,6 +388,7 @@ test("MCP appends quality warning when a real fix has no code examples", async (
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Validate email before saving a profile",
@@ -431,6 +446,7 @@ test("MCP supersedes a previous lesson via supersedesLessonId", async () => {
     const first = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Wrong fix for hydration",
@@ -459,6 +475,7 @@ test("MCP supersedes a previous lesson via supersedesLessonId", async () => {
     const second = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Correct fix for hydration",
@@ -524,6 +541,7 @@ test("MCP warns when supersedesLessonId does not match an existing lesson", asyn
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Correct fix for hydration",
@@ -590,6 +608,7 @@ test("MCP rejects a lesson missing whenNotApplicable", async () => {
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         title: "Missing scope",
         problem: "Initial markup differed",
         mistake: "Read browser state during server rendering",
@@ -626,6 +645,7 @@ test("MCP rejects a lesson where rootCause just repeats mistake", async () => {
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Hydration mismatch",
@@ -674,6 +694,7 @@ test("MCP rejects a styling-only change with no described behavior bug", async (
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Match save button color to design system",
@@ -725,6 +746,7 @@ test("MCP rejects a lesson whose only review question is recall-only", async () 
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Off-by-one when paginating results",
@@ -778,6 +800,7 @@ test("MCP rejects a lesson whose only review question asks how the bug was fixed
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Crash when rendering a user with no avatar",
@@ -833,6 +856,7 @@ test("MCP saves a real interaction bug described with styling vocabulary (overla
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Fix unclickable save button caused by an overlapping overlay",
@@ -895,6 +919,7 @@ test("MCP rejects a lesson where fixSummary just repeats mistake", async () => {
     const result = await client.callTool({
       name: "save_lesson",
       arguments: {
+        ...TEACHING_SECTIONS,
         tool: "claude",
         projectPath: dataDirectory,
         title: "Hydration mismatch",
@@ -923,6 +948,52 @@ test("MCP rejects a lesson where fixSummary just repeats mistake", async () => {
     } finally {
       store.close();
     }
+  } finally {
+    await client.close();
+    fs.rmSync(dataDirectory, { recursive: true, force: true });
+  }
+});
+
+test("MCP requires the article sections and rejects a one-line concept explanation", async () => {
+  const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-mcp-article-"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [path.resolve("dist/src/cli.js"), "mcp"],
+    env: { ...process.env, FIXMIND_DATA_DIR: dataDirectory } as Record<string, string>,
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "fixmind-test", version: "1.0.0" });
+  const base = {
+    title: "Await the body, not just the response",
+    problem: "Every field of the API response rendered as undefined",
+    mistake: "Treated the resolved fetch promise as the parsed body",
+    rootCause: "fetch resolves on headers; the body is a separate stream",
+    fixSummary: "Await res.json() so the code reads the parsed body instead of the Response",
+    takeaway: "fetch() resolves on headers, not on a parsed body.",
+    whenNotApplicable: "Does not apply to clients like axios that parse the body for you.",
+    concepts: ["HTTP"],
+    reviewQuestions: [
+      {
+        question: "Why does fetch hand you a Response before the data arrives?",
+        expectedAnswer: "Headers arrive first; the body streams afterward and must be read.",
+      },
+    ],
+  };
+  try {
+    await client.connect(transport);
+    for (const missing of ["context", "conceptExplanation", "howToSpot"] as const) {
+      const { [missing]: _omitted, ...sections } = TEACHING_SECTIONS;
+      const result = await client.callTool({
+        name: "save_lesson",
+        arguments: { ...base, ...sections },
+      });
+      assert.equal(result.isError, true, `a lesson without ${missing} must be rejected`);
+    }
+    const oneLiner = await client.callTool({
+      name: "save_lesson",
+      arguments: { ...base, ...TEACHING_SECTIONS, conceptExplanation: "fetch resolves early." },
+    });
+    assert.equal(oneLiner.isError, true, "a one-line conceptExplanation must be rejected");
   } finally {
     await client.close();
     fs.rmSync(dataDirectory, { recursive: true, force: true });

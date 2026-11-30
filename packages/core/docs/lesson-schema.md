@@ -11,6 +11,10 @@ This page shows the shape of a Fixmind lesson. Every lesson saved by an AI agent
 | `mistake` | yes | The wrong assumption or approach that caused the problem. |
 | `rootCause` | yes | Why the mistake led to the symptom. This should add new information, not repeat `problem` or `mistake`. For package, runtime, build, or deployment failures, explain the architectural boundary: where each side runs, what belongs in the client bundle, and the supported interface between them. |
 | `fixSummary` | yes | Why the fix works. Do not just restate the code change. |
+| `context` | yes (MCP) | "The situation": what was being built and what was observed, in general terms. It should still make sense months later to someone who never saw the project, so no file paths or internal names. |
+| `conceptExplanation` | yes (MCP) | "How it really works": the underlying mechanism, explained the way you would teach a teammate. |
+| `howToSpot` | yes (MCP) | "How to spot it next time": the observable symptom and a concrete check that confirms the cause. |
+| `relatedPitfalls` | no | "Where else this bites": other forms of the same mistake. |
 | `takeaway` | yes | One sentence worth remembering later. |
 | `whenNotApplicable` | yes | When this lesson does not apply. This keeps the scope honest. |
 | `concepts` | yes (>=1) | Reusable concept tags, such as `"Next.js hydration"`. Used for stats and search. |
@@ -18,7 +22,7 @@ This page shows the shape of a Fixmind lesson. Every lesson saved by an AI agent
 | `originalPrompt` | no | The original user request. |
 | `mistakePattern` | no | A short reusable category, such as `"Stale closure"`. |
 | `filesChanged` | no | Defaults to the files in the current git diff, if git is available. Fixmind also uses that diff to seed `mistakePattern`, `concepts`, and `codeExample` when it can infer them. |
-| `codeExample`, `badCodeExample`, `goodCodeExample` | no | Short code snippets. The bad and good examples should be a pair. |
+| `codeExample`, `badCodeExample`, `goodCodeExample` | no | Minimal, standalone snippets with generic names, not code pasted from the project. The bad and good examples should be a pair. |
 | `codeExplanation` | no | The important difference between the broken and corrected code. |
 | `practiceTask` | no | A small exercise that applies the idea without copying the fix. |
 | `tags` | no | `{ name, url? }[]`. Only set `url` when it points to official documentation. |
@@ -39,6 +43,10 @@ It rejects lessons outright when they are just:
 - a pure move/rename/extract refactor with no behavior signal
 
 It saves with a warning when `rootCause` or `fixSummary` mostly repeats another field instead of adding the missing why.
+
+It also warns when a lesson would not teach on its own: no `context`, a `context` that names project files or paths, a missing or one-line `conceptExplanation`, no `howToSpot`, or code examples longer than 30 lines (a sign of pasted project code). Lessons from older versions without these sections still load and display normally.
+
+The dashboard shows a lesson as a short article: the situation, what went wrong, how it really works, the fix, how to spot it next time, where else it bites, and when it does not apply. Project details (the original prompt and changed files) sit in a collapsed Details section at the end.
 
 For example, a native app failing to resolve a database package is not only a module-resolution error. The lesson should explain that Expo/Metro builds code for the device while the database package is server-only, and that the typed API client is the supported client-to-server boundary. The local enum mirror is the fix; the runtime and bundle boundary are the reusable lesson.
 

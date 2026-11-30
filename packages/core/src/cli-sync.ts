@@ -344,7 +344,7 @@ async function promptPassphrase(interactive: boolean): Promise<string> {
     const value = unwrap(
       await password({
         message:
-          "Sync encryption passphrase (encrypts lessons before they sync; use the same one on every machine)",
+          "Sync encryption passphrase (encrypts lessons before they sync; at least 12 characters for a new account; use the same one on every machine)",
         ...common,
       }),
     );
@@ -608,6 +608,11 @@ async function pushSync(engine: ReturnType<typeof createSyncEngine>): Promise<vo
 async function pullSync(engine: ReturnType<typeof createSyncEngine>): Promise<void> {
   const result = await engine.pull();
   console.log(`Pulled ${result.pulled} change(s), applied ${result.applied} update(s) locally.`);
+  if (result.skipped > 0) {
+    console.warn(
+      `Skipped ${result.skipped} synced lesson(s) with an unexpected format. Update Fixmind on every device and pull again.`,
+    );
+  }
 }
 
 async function retryIncorrectPassphrase<T>(

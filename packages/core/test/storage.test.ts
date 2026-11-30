@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createLessonStore, type LessonStore } from "../src/storage.js";
+import { createLessonStore, type LessonStore, toSyncPayload } from "../src/storage.js";
 import { validateLessonInput } from "../src/validation.js";
 
 function input(overrides: Record<string, unknown> = {}) {
@@ -292,5 +292,114 @@ test("conceptStats and mistakeStats exclude superseded lessons", () => {
       mistake: "Read localStorage during render",
       count: 1,
     });
+  });
+});
+
+test("persists, updates, and syncs the article sections", () => {
+  withStore((store) => {
+    const saved = store.save(
+      input({
+        context: "A dark-mode site flashed the light theme on first load.",
+        conceptExplanation: "Server rendering cannot see localStorage, so it renders a default.",
+        howToSpot: "A flash of wrong content plus a hydration warning.",
+        relatedPitfalls: "Reading window.innerWidth during render.",
+      }),
+    );
+    const loaded = store.get(saved.id);
+    assert.equal(loaded?.context, "A dark-mode site flashed the light theme on first load.");
+    assert.equal(
+      loaded?.conceptExplanation,
+      "Server rendering cannot see localStorage, so it renders a default.",
+    );
+    assert.equal(loaded?.howToSpot, "A flash of wrong content plus a hydration warning.");
+    assert.equal(loaded?.relatedPitfalls, "Reading window.innerWidth during render.");
+
+    const updated = store.update(saved.id, {
+      howToSpot: "Check the console.",
+      relatedPitfalls: "",
+    });
+    assert.equal(updated.howToSpot, "Check the console.");
+    assert.equal(updated.relatedPitfalls, undefined, "an empty edit clears the section");
+
+    store.upsertFromRemote({ ...updated, context: "Synced context." });
+    assert.equal(store.get(saved.id)?.context, "Synced context.");
+  });
+});
+
+test("lessons saved without article sections still load", () => {
+  withStore((store) => {
+    const saved = store.save(input());
+    const loaded = store.get(saved.id);
+    assert.equal(loaded?.context, undefined);
+    assert.equal(loaded?.conceptExplanation, undefined);
+    assert.equal(loaded?.howToSpot, undefined);
+  });
+});
+
+test("a lesson re-pushed by an older client keeps its article sections", () => {
+  withStore((store) => {
+    const saved = store.save(
+      input({
+        context: "A dark-mode site flashed the light theme on first load.",
+        conceptExplanation: "Server rendering cannot see localStorage, so it renders a default.",
+        howToSpot: "A flash of wrong content plus a hydration warning.",
+        relatedPitfalls: "Reading window.innerWidth during render.",
+      }),
+    );
+    const current = store.get(saved.id);
+    assert.ok(current);
+    const {
+      context: _context,
+      conceptExplanation: _concept,
+      howToSpot: _spot,
+      relatedPitfalls: _pitfalls,
+      ...olderClientCopy
+    } = current;
+    store.upsertFromRemote({
+      ...olderClientCopy,
+      understanding: "understood",
+      updatedAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const merged = store.get(saved.id);
+    assert.equal(merged?.understanding, "understood", "the older client's review still lands");
+    assert.equal(merged?.context, "A dark-mode site flashed the light theme on first load.");
+    assert.equal(merged?.howToSpot, "A flash of wrong content plus a hydration warning.");
+    assert.equal(merged?.relatedPitfalls, "Reading window.innerWidth during render.");
+  });
+});
+
+test("clearing an article section on one device clears it on the others", () => {
+  withStore((store) => {
+    const saved = store.save(
+      input({
+        context: "A dark-mode site flashed the light theme on first load.",
+        howToSpot: "A flash of wrong content plus a hydration warning.",
+      }),
+    );
+    const cleared = store.update(saved.id, { context: "" });
+    assert.equal(cleared.context, undefined);
+    const wire = JSON.parse(JSON.stringify(toSyncPayload(cleared)));
+    assert.equal(wire.context, null);
+
+    store.upsertFromRemote({ ...cleared, context: "Stale copy from before the edit." });
+    assert.equal(store.get(saved.id)?.context, "Stale copy from before the edit.");
+
+    store.upsertFromRemote({ ...wire, updatedAt: new Date(Date.now() + 60_000).toISOString() });
+    const merged = store.get(saved.id);
+    assert.equal(
+      merged?.context,
+      undefined,
+      "an explicit null from a current client clears the field",
+    );
+    assert.equal(merged?.howToSpot, "A flash of wrong content plus a hydration warning.");
+  });
+});
+
+test("search treats % and _ in the query as literal characters", () => {
+  withStore((store) => {
+    store.save(input({ title: "Off by 10 in pagination" }));
+    assert.equal(store.search("_0").length, 0);
+    assert.equal(store.search("%").length, 0);
+    assert.equal(store.search("10").length, 1);
   });
 });
