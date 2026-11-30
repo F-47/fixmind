@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "6c91adc3003883891a3c85395d38873be0002d96",
+  "sourceCommit": "4f0289df7e82ee8a2ec0c2baf5e0233486bc1c4d",
   "dirtyWorkingTree": false,
   "fileCount": 281,
   "files": [
@@ -38,7 +38,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "0d1f1d5a640926df1dfc88008eaf9698d51e11657bd6c788a964ce1cb238fbda"
+      "sha256": "5fb9adccfb55ffd029df60b9e18ad14da33fbb2e70f8b2bdc0ea281fc41786ab"
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -82,7 +82,7 @@
     },
     {
       "path": "apps/desktop/package.json",
-      "sha256": "59ece1a6377fc759773867448022bd9845e292626f94501a402b2d8b1fc62631"
+      "sha256": "3f03dccbd7681e096be220b90900edd52ecb7dcfc5f8a13deb0fc42a1ff3c484"
     },
     {
       "path": "apps/desktop/public/logo.jpeg",
@@ -98,11 +98,11 @@
     },
     {
       "path": "apps/desktop/src-tauri/Cargo.lock",
-      "sha256": "4dd3c0516bb5f9cf9305a135bff1c63afea1ad209bcf5f459418efaccc444273"
+      "sha256": "b8d1347743de4bbb42584e7277cd7abd7cd4c8f260e44541ea315194d76ee9c7"
     },
     {
       "path": "apps/desktop/src-tauri/Cargo.toml",
-      "sha256": "d2980f9c36798e45e00025ec7f94cd004aea1c0395a24980ad310c75b7bf7ad0"
+      "sha256": "e54f5a9aed458761284ee064f35ee92aad54b00fd69d1ed0f74cc4718b00b496"
     },
     {
       "path": "apps/desktop/src-tauri/build.rs",
@@ -130,7 +130,7 @@
     },
     {
       "path": "apps/desktop/src-tauri/tauri.conf.json",
-      "sha256": "261fdc7ff99056de3050d815673ab0023f2b98f0bb44ecfcea18c1c71d84a8f9"
+      "sha256": "0a674ba315c6da6acd72bda9fa848638639e4a3382507f371b9ff1f94073854a"
     },
     {
       "path": "apps/desktop/src/main.tsx",
@@ -514,7 +514,7 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "040c9a9c1d537424ec13e709d569a65bae8683d4f3d163bf807593f8b18eccbf"
+      "sha256": "fce1589212aa47e856432d42c0fcd93a760003730aa8f39f56307d7109169189"
     },
     {
       "path": "package.json",
@@ -698,7 +698,7 @@
     },
     {
       "path": "packages/core/src/dashboard.ts",
-      "sha256": "e90462e1a08dea8eda361747db455f777abbffbf7eeda1a5252a207bf0dda13a"
+      "sha256": "74af7775e22b2a2d800c766c73c7b896b3a073a99af9cbd9469883dce4788bf1"
     },
     {
       "path": "packages/core/src/data-management.ts",
@@ -910,7 +910,7 @@
     },
     {
       "path": "packages/dashboard/package.json",
-      "sha256": "d050827fbb429b120156cf0b5a7bce3b2d9d0dbadf3b3bb100caf18baca02b33"
+      "sha256": "3a8b1fcefe09673c3afccac6c4b21015f82985acbd00078cc96520de006c6523"
     },
     {
       "path": "packages/dashboard/public/fixmind-logo.png",

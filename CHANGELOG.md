@@ -2,6 +2,13 @@
 
 All notable changes to the `fixmind` package are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Security
+
+- The local dashboard API no longer returns stringified non-Error exceptions, which could include stack traces; it answers "Unexpected error." instead.
+- Desktop: `tauri-plugin-updater` 2.14.1 replaces the vulnerable `zip` 4.x (including a critical archive-cloaking file-overwrite issue) with `zip` 9, and `rustls` 0.23.46 fixes TLS secrets leaking through debug formatting. Tauri moves to 2.13, which also brings `glib` 0.22 and clears its unsound-iterator advisory on Linux.
+
 ## [1.0.30]
 
 ### Added
