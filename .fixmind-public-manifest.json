@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "dd4c65cfe76d089f3314bd2cfd7454854c2dcb53",
+  "sourceCommit": "63c3e9b2e6ab8fa0572595fa77fb078b3964b0f6",
   "dirtyWorkingTree": false,
   "fileCount": 281,
   "files": [
@@ -26,11 +26,11 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "6eae65717f79a2a11f8d11cc6272f9d711987845384e7ab4d8f7155946fb649c"
+      "sha256": "bff950bbe21529f443e05188126beacef332c77b7584389ec6b39045f0c0de21"
     },
     {
       "path": ".github/workflows/desktop-release.yml",
-      "sha256": "464e834505c0d06086d2b4eb61aed5b9ab9bdadc576d6401e6fff2ebfeb1e87c"
+      "sha256": "365e9fe245561e2020fbef572db70b2b356a41fe91c35d8ecf3b76ad73d39f1f"
     },
     {
       "path": ".gitignore",
@@ -38,7 +38,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "5fb9adccfb55ffd029df60b9e18ad14da33fbb2e70f8b2bdc0ea281fc41786ab"
+      "sha256": "ad508cc8da8b88f82092338222fe496f08797df4462440a3781709ce1f91dfb5"
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -58,7 +58,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "5828ab83e005b8cbde038b55d517ea61a0550ae2a51dbf8baa06a1d3a7b7bc0e"
+      "sha256": "7ad3f56baa15801424aa35de7243d00a0881db3bb0f45dfaa00065f88d199c43"
     },
     {
       "path": "SECURITY.md",
@@ -82,7 +82,7 @@
     },
     {
       "path": "apps/desktop/package.json",
-      "sha256": "3f03dccbd7681e096be220b90900edd52ecb7dcfc5f8a13deb0fc42a1ff3c484"
+      "sha256": "cfd94219262a46030542132d3e539b2300baf4db69021b59b8aae373d430d06e"
     },
     {
       "path": "apps/desktop/public/logo.jpeg",
@@ -98,11 +98,11 @@
     },
     {
       "path": "apps/desktop/src-tauri/Cargo.lock",
-      "sha256": "b8d1347743de4bbb42584e7277cd7abd7cd4c8f260e44541ea315194d76ee9c7"
+      "sha256": "09861da6bd56a33667328fe54862a07b0c16c719d0051e93fce1b7663048ebc9"
     },
     {
       "path": "apps/desktop/src-tauri/Cargo.toml",
-      "sha256": "e54f5a9aed458761284ee064f35ee92aad54b00fd69d1ed0f74cc4718b00b496"
+      "sha256": "937325c02988446daf9b86868d93c91e43f031e44f83fd3ce23116737dc04a31"
     },
     {
       "path": "apps/desktop/src-tauri/build.rs",
@@ -154,7 +154,7 @@
     },
     {
       "path": "apps/website/README.md",
-      "sha256": "07704b397440b9d34ae7249faded7f20e2a9236896e5c494315ea2aaabb33f8b"
+      "sha256": "8145fb11f410e7d0b8c904c12fd95ad45aaf055d0c6b482b5038464bd18dd12f"
     },
     {
       "path": "apps/website/app/account/loading.tsx",
@@ -406,7 +406,7 @@
     },
     {
       "path": "apps/website/package.json",
-      "sha256": "cccf84f3e514653cf003fa20a8ecea40a48cc8b0eaf40cabe15c237eca52f471"
+      "sha256": "953798c381f72b60b46ba859d79f27d4686e20429cb7865aba36a4828009aea1"
     },
     {
       "path": "apps/website/postcss.config.mjs",
@@ -474,11 +474,11 @@
     },
     {
       "path": "biome.json",
-      "sha256": "fb6df4a1106e734f7d8b6ef519c48feba75b2a28fe974ce116c0c2480a44ef22"
+      "sha256": "b2160fab9a6f7a45d33b2ac401a41103fe953da3358558841ed8bbdf1cd58011"
     },
     {
       "path": "docs/cli-reference.md",
-      "sha256": "6e97b4e169e1f2bd5337703e3d3299656fd4fce3094fc20c435d402374a51ed1"
+      "sha256": "edadab35be59f2fb6a90d16baa0b333e3b534337a0e3b4a9581c4d394828fb20"
     },
     {
       "path": "docs/commercial-service-boundary.md",
@@ -490,7 +490,7 @@
     },
     {
       "path": "docs/lesson-schema.md",
-      "sha256": "301b308ef32d421acdd2ce6ac1e922ef063f2ae176b83812210f92e279dbb6ed"
+      "sha256": "eda67a50e10ffe5279a1ffc919f800b5afd851fcf5ce3a783a07351542bb71c1"
     },
     {
       "path": "docs/mcp-clients.md",
@@ -498,7 +498,7 @@
     },
     {
       "path": "docs/mcp-integration.md",
-      "sha256": "2cbd150ea9763157c89a3d6d9c8b1028884512978220f6746c2edd976ae4e89f"
+      "sha256": "5c064aff99c9d2ac1fdfb00fe3d369249f77db8316e5983c16e5a60b9a877e5b"
     },
     {
       "path": "docs/quickstart.md",
@@ -514,11 +514,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "fce1589212aa47e856432d42c0fcd93a760003730aa8f39f56307d7109169189"
+      "sha256": "683929b4967efc5fabb3e7e8fe84b0b1af57bf5e886aa7ca44f269c13b99e49d"
     },
     {
       "path": "package.json",
-      "sha256": "1c0c87704419f50585f41881e67a9f78891a7f78eecaf77cf7821c49b4a344d0"
+      "sha256": "8016004c3f8db54c4cc1499cc0de53d22b2446cd6fe04cc054d6b31d56e27f83"
     },
     {
       "path": "packages/core/README.md",
@@ -530,7 +530,7 @@
     },
     {
       "path": "packages/core/docs/cli-reference.md",
-      "sha256": "6e97b4e169e1f2bd5337703e3d3299656fd4fce3094fc20c435d402374a51ed1"
+      "sha256": "edadab35be59f2fb6a90d16baa0b333e3b534337a0e3b4a9581c4d394828fb20"
     },
     {
       "path": "packages/core/docs/faq.md",
@@ -538,7 +538,7 @@
     },
     {
       "path": "packages/core/docs/lesson-schema.md",
-      "sha256": "301b308ef32d421acdd2ce6ac1e922ef063f2ae176b83812210f92e279dbb6ed"
+      "sha256": "eda67a50e10ffe5279a1ffc919f800b5afd851fcf5ce3a783a07351542bb71c1"
     },
     {
       "path": "packages/core/docs/mcp-clients.md",
@@ -546,7 +546,7 @@
     },
     {
       "path": "packages/core/docs/mcp-integration.md",
-      "sha256": "2cbd150ea9763157c89a3d6d9c8b1028884512978220f6746c2edd976ae4e89f"
+      "sha256": "5c064aff99c9d2ac1fdfb00fe3d369249f77db8316e5983c16e5a60b9a877e5b"
     },
     {
       "path": "packages/core/docs/quickstart.md",
@@ -558,7 +558,7 @@
     },
     {
       "path": "packages/core/package.json",
-      "sha256": "e213eee3b216179c7319adedb8b598cb177c072bcf019954e649892e33176a05"
+      "sha256": "71b763d840bf387ecfb273a4d4df9ac0dccf6a93551d1eba299da40c1c55c3d3"
     },
     {
       "path": "packages/core/scripts/bench-dashboard.mjs",
@@ -590,7 +590,7 @@
     },
     {
       "path": "packages/core/src/cli-utils.ts",
-      "sha256": "cce8146adf0ba4378da890c92a16b6104c8fc366bcba502df0261256476c0989"
+      "sha256": "f09903ba9471ca20052f6a8ed8850ebf2746756a1f91bd374d68a58498e7f766"
     },
     {
       "path": "packages/core/src/cli.ts",
@@ -782,7 +782,7 @@
     },
     {
       "path": "packages/core/src/sync.ts",
-      "sha256": "0789a5523d13c2f880e6538647f4bab6d19f3cd4a2c109c64a9b0af1cd27f2fa"
+      "sha256": "752ee7d0498a48001c3c0681ecdb73ca1d66234737cadde91e33e48abcace130"
     },
     {
       "path": "packages/core/src/types.ts",
@@ -910,7 +910,7 @@
     },
     {
       "path": "packages/dashboard/package.json",
-      "sha256": "3a8b1fcefe09673c3afccac6c4b21015f82985acbd00078cc96520de006c6523"
+      "sha256": "01a58ca0a36f07034f1b0aafa19a8608565af891d2f8bae9390205f734189639"
     },
     {
       "path": "packages/dashboard/public/fixmind-logo.png",

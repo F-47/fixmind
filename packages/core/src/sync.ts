@@ -276,6 +276,7 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
     await activeBackend.upsertLessons(config.userId, session, rows);
 
     const newest = lessons.reduce(
+      // biome-ignore lint/complexity/useMathMinMax: updatedAt is an ISO string compared lexically; Math.max would coerce it to NaN.
       (max, lesson) => (lesson.updatedAt > max ? lesson.updatedAt : max),
       config.lastPushedAt ?? EPOCH,
     );

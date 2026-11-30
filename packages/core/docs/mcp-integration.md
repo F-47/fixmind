@@ -122,7 +122,10 @@ The `save_lesson` tool accepts:
   ],
   "understanding": "unknown",
   "tags": [
-    { "name": "MDN: fetch()", "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch" }
+    {
+      "name": "MDN: fetch()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch"
+    }
   ]
 }
 ```
