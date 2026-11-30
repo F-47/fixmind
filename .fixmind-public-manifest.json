@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "4f0289df7e82ee8a2ec0c2baf5e0233486bc1c4d",
+  "sourceCommit": "dd21b12850df5eb609b0ea5224839af3486a1008",
   "dirtyWorkingTree": false,
   "fileCount": 281,
   "files": [
@@ -30,7 +30,7 @@
     },
     {
       "path": ".github/workflows/desktop-release.yml",
-      "sha256": "79e96efe4c981065c9bb0584b6ffd8a5a3824bfe7a6f0efad5d37d85df3fc2fa"
+      "sha256": "1bf1dab10eeeeaa8063482917f8604f213a4529f596315ece417ccdff0e09b2c"
     },
     {
       "path": ".gitignore",

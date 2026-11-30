@@ -79,7 +79,7 @@ jobs:
             runner: macos-15-intel
             bundles: app,dmg
           - platform: darwin-aarch64
-            runner: macos-14
+            runner: macos-15
             bundles: app,dmg
           - platform: linux-x86_64
             runner: ubuntu-latest
