@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -132,6 +133,50 @@ test("authenticated dashboard rejects missing credentials and foreign origins", 
       200,
     );
   }, "desktop-secret");
+});
+
+function getWithHost(url: string, host: string | undefined): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const request = http.request(
+      {
+        hostname: target.hostname,
+        port: target.port,
+        path: target.pathname + target.search,
+        method: "GET",
+        setHost: false,
+        headers: host === undefined ? {} : { Host: host },
+      },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 0);
+      },
+    );
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+test("dashboard rejects DNS-rebinding requests addressed to a foreign host", async () => {
+  await withDashboard(async ({ dashboardUrl }) => {
+    const port = new URL(dashboardUrl).port;
+    for (const pathname of ["/api/dashboard", "/api/export?format=json", "/api/sync/status", "/"]) {
+      assert.equal(
+        await getWithHost(`${dashboardUrl}${pathname}`, `attacker.example:${port}`),
+        403,
+        `${pathname} must reject a foreign Host`,
+      );
+    }
+    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, undefined), 400);
+    assert.equal(
+      await getWithHost(`${dashboardUrl}/api/dashboard`, `127.0.0.1.evil.test:${port}`),
+      403,
+    );
+
+    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, `127.0.0.1:${port}`), 200);
+    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, `localhost:${port}`), 200);
+    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, `LocalHost:${port}`), 200);
+  });
 });
 
 test("authenticated dashboard rejects oversized request bodies", async () => {
@@ -409,5 +454,36 @@ test("the dashboard api supports limit and offset pagination", async () => {
     assert.equal(badLimit.status, 400);
     const badBody = (await badLimit.json()) as { error?: string };
     assert.match(badBody.error ?? "", /limit must be an integer >= 1/);
+  });
+});
+
+test("dashboard opened at localhost accepts writes from its own origin", async () => {
+  await withDashboard(async ({ dashboardUrl, savedId }) => {
+    const port = new URL(dashboardUrl).port;
+    const status = await new Promise<number>((resolve, reject) => {
+      const body = JSON.stringify({ answers: {}, understanding: "understood" });
+      const request = http.request(
+        {
+          hostname: "127.0.0.1",
+          port,
+          path: `/api/lessons/${savedId}/review`,
+          method: "POST",
+          setHost: false,
+          headers: {
+            Host: `localhost:${port}`,
+            Origin: `http://localhost:${port}`,
+            "Content-Type": "application/json",
+            "Content-Length": Buffer.byteLength(body),
+          },
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode ?? 0);
+        },
+      );
+      request.on("error", reject);
+      request.end(body);
+    });
+    assert.equal(status, 200);
   });
 });

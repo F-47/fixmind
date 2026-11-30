@@ -58,6 +58,10 @@ const FTS_COLUMNS = [
   "concepts",
   "files_changed",
   "tags",
+  "context",
+  "concept_explanation",
+  "how_to_spot",
+  "related_pitfalls",
 ] as const;
 
 function ftsColumnList(): string {
@@ -122,6 +126,32 @@ const MIGRATIONS: Migration[] = [
       const seed = db.prepare("UPDATE lessons SET last_interval_days = ? WHERE id = ?");
       for (const row of rows) {
         seed.run(legacyIntervalDays(row.understanding, row.review_count), row.id);
+      }
+    },
+  },
+  {
+    version: 4,
+    name: "article-style lesson sections",
+    statements: [
+      "ALTER TABLE lessons ADD COLUMN context TEXT",
+      "ALTER TABLE lessons ADD COLUMN concept_explanation TEXT",
+      "ALTER TABLE lessons ADD COLUMN how_to_spot TEXT",
+      "ALTER TABLE lessons ADD COLUMN related_pitfalls TEXT",
+    ],
+  },
+  {
+    version: 5,
+    name: "search the article sections",
+    statements: [
+      "DROP TRIGGER IF EXISTS lessons_fts_ai",
+      "DROP TRIGGER IF EXISTS lessons_fts_ad",
+      "DROP TRIGGER IF EXISTS lessons_fts_au",
+    ],
+    run: (db) => {
+      try {
+        db.exec("DROP TABLE IF EXISTS lessons_fts");
+      } catch (error) {
+        if (!isUnsupportedFtsError(error)) throw error;
       }
     },
   },

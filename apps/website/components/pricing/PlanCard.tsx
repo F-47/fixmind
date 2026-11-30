@@ -3,6 +3,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { ManageSubscriptionLink } from "@/components/account/ManageSubscriptionLink";
 import { cn } from "@/lib/cn";
 
 export type Plan = {
@@ -76,7 +77,14 @@ export function PlanCard({
         ))}
       </ul>
       <div className="mt-6">
-        {active ? (
+        {active && plan.cta === "checkout" ? (
+          <div className="grid gap-2">
+            <div className="rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-center text-sm text-accent">
+              Already active
+            </div>
+            <ManageSubscriptionLink className="rounded-md px-3" />
+          </div>
+        ) : active ? (
           <div className="rounded-md border border-accent/30 bg-accent/10 px-3 py-2 text-center text-sm text-accent">
             Already active
           </div>

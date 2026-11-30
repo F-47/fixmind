@@ -122,6 +122,7 @@ const HELP_TAIL: readonly string[] = [
   "",
   "Save options:",
   "  --title --original-prompt --problem --mistake --root-cause --fix-summary",
+  "  --context --concept-explanation --how-to-spot --related-pitfalls",
   "  --takeaway --mistake-pattern --when-not-applicable --concepts --files-changed",
   "  --code-example --bad-code-example --good-code-example --code-explanation",
   "  --practice-task --review-question --expected-answer --tool --understanding --tags",

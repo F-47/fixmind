@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction, useId } from "react";
 import { cn } from "@/components/shared/cn";
+import { SelectInput } from "@/components/shared/SelectInput";
 import type {
   DateFilter,
   LessonFilterState,
@@ -212,34 +213,19 @@ function FilterSelect({
   options: Array<[string, string]>;
 }) {
   const selectedLabel = options.find(([optionValue]) => optionValue === value)?.[1] ?? value;
+  const selectId = useId();
 
   return (
-    <label className="group grid gap-1.5">
+    <label htmlFor={selectId} className="group grid gap-1.5">
       <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{label}</span>
-      <div className="relative">
-        <select
-          value={value}
-          aria-label={label}
-          className={cn(
-            "w-full appearance-none rounded-xl border border-line bg-page/80 px-3.5 py-2.5 pr-10 text-sm font-medium text-ink outline-none transition-all",
-            "shadow-[0_1px_0_rgba(255,255,255,0.03)] hover:border-accent/30 hover:bg-page focus:border-accent/60 focus:bg-page focus:shadow-[0_0_0_3px_rgba(0,0,0,0.06)]",
-          )}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {options.map(([optionValue, optionLabel]) => (
-            <option key={optionValue} value={optionValue}>
-              {optionLabel}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted transition-transform duration-150",
-            value !== "all" && "text-ink/70",
-          )}
-        />
-      </div>
+      <SelectInput
+        id={selectId}
+        value={value}
+        onChange={onChange}
+        options={options}
+        ariaLabel={label}
+        highlighted={value !== "all"}
+      />
       <span className="text-[11px] leading-relaxed text-muted">Selected: {selectedLabel}</span>
     </label>
   );

@@ -14,6 +14,7 @@ import { createLessonStore, initializeDataDirectory, type LessonStore } from "./
 import {
   assessLessonQuality,
   formatLessonQualityFeedback,
+  MAX_TEACHING_FIELD_LENGTH,
   validateLessonInput,
 } from "./validation.js";
 import { readInstalledVersion } from "./version.js";
@@ -44,6 +45,46 @@ BEFORE calling save_lesson, run this checklist:
      different fix entirely?
 
 If any answer is NO, do NOT call save_lesson.
+
+WRITE FOR THE FUTURE READER - this is the most important rule:
+The developer will review this lesson weeks later. By then they will NOT remember
+this project, this conversation, or these files. A lesson that only makes sense
+with that context teaches nothing. So:
+  - Explain the ISSUE, not the project. Describe the situation in general terms
+    ("loading a user profile from an API") instead of project names, file paths,
+    or internal identifiers ("useProfileStore in src/features/acct/hooks.ts").
+  - Teach the CONCEPT. The reader should come away able to explain the mechanism
+    to a teammate, not just remember a rule.
+  - Use minimal STANDALONE code examples: the smallest snippet that shows the
+    mistake, written fresh with generic names. Do not paste project code.
+  - Write in plain, readable prose, like a short article from a senior engineer.
+
+ARTICLE SECTIONS - the dashboard shows the lesson as an article in this order:
+  1. context - "The situation": 1-3 sentences on what was being built and what
+     was observed, readable by someone who never saw the project.
+     Example: "You were loading a user's profile from an API and showing their
+     name. The request returned 200, yet every field rendered as undefined, with
+     no error in the console."
+  2. problem + mistake - "What went wrong".
+  3. conceptExplanation - "How it really works": the underlying mechanism,
+     explained like teaching a teammate. How does the API / runtime / language
+     feature actually behave, and why does that produce the symptom? A short
+     paragraph, not one line.
+     Example: "An HTTP response arrives in two parts: headers first, then a body
+     that streams in afterward. fetch() resolves as soon as the headers arrive,
+     so you get a Response envelope, not your data. The body must be read with
+     a second await (res.json(), res.text()). Response has no 'name' property,
+     which is why you saw undefined instead of an error."
+  4. fixSummary + code examples - "The fix" and why it works.
+  5. howToSpot - "How to spot it next time": the observable symptom and one or
+     two concrete checks that confirm the cause, so the reader can catch it
+     without an AI. Example: "Status is 200 and the network tab shows the JSON,
+     but your code sees undefined. Log the object: if it prints Response {
+     status: 200, body: ReadableStream }, you're holding the envelope."
+  6. relatedPitfalls - "Where else this bites" (recommended): other forms of the
+     same mistake. Example: "Reading res.json() twice (bodies are single-use);
+     assuming fetch rejects on 404/500 (it doesn't)."
+  7. whenNotApplicable - when this advice does NOT apply.
 
 LESSON SHAPES - when the bug matches a familiar pattern, use the matching shape as a scaffold:
 ${formatLessonTemplatePrompts()}
@@ -97,6 +138,11 @@ REVIEW QUESTIONS - write TRANSFER questions, not recall questions:
   - Good (transfer): a question that asks the developer to apply the same
     reasoning to a DIFFERENT situation, spot the same mistake in different
     code, or predict what would happen under slightly different conditions.
+  - Include one EXPLAIN-IT question ("Explain to a teammate why fetch hands you
+    a Response before the data arrives.") and, when possible, one SPOT-IT
+    question that describes a symptom and asks what is going on.
+  - Questions must make sense without the project: never refer to project
+    file names or "the bug we fixed".
   - expectedAnswer should reference the underlying principle (rootCause /
     takeaway), not just describe the diff.
 
@@ -119,7 +165,8 @@ Re-read the FIELD GUIDE above, rewrite the offending field with real new
 information, and try again. If you genuinely cannot explain a root cause beyond
 the symptom, this was probably not a learning-worthy fix - do not save it.
 
-For codeExample, badCodeExample, and goodCodeExample: write multi-line snippets
+For codeExample, badCodeExample, and goodCodeExample: keep them minimal and
+standalone (ideally under 15 lines, generic names, no project imports), and write multi-line snippets
 with real line breaks and normal indentation, the same way you'd write the code
 in a file. Do not flatten the snippet onto one line using the two characters
 "" + "n" as a stand-in for a newline - the dashboard renders these fields
@@ -136,7 +183,9 @@ The old lesson stops appearing in search and spaced-repetition review, but
 stays in history with a link to this corrected lesson. Only use this for
 fixes that turned out to be incorrect or incomplete — not for pure rewording.
 
-Write as a teacher, not as an agent log. Keep lessons short and human-readable.
+Write as a teacher, not as an agent log: clear, complete, human-readable prose
+that explains the issue to someone who has forgotten the project. Be concise,
+but never so terse that the reader has to already know the answer.
 `.trim();
 }
 
@@ -205,6 +254,39 @@ export const lessonInputSchema = z.object({
     .trim()
     .min(1)
     .describe("WHY the new code avoids the root cause - not just what code changed."),
+  context: z
+    .string()
+    .trim()
+    .min(40)
+    .max(MAX_TEACHING_FIELD_LENGTH.context)
+    .describe(
+      "REQUIRED. 'The situation': 1-3 sentences on what was being built and what was observed, in general terms a reader who never saw this project can follow. No file paths or internal project names.",
+    ),
+  conceptExplanation: z
+    .string()
+    .trim()
+    .min(150)
+    .max(MAX_TEACHING_FIELD_LENGTH.conceptExplanation)
+    .describe(
+      "REQUIRED. 'How it really works': explain the underlying mechanism (how the API, runtime, or language feature actually behaves and why that produces the symptom) the way you would teach a teammate. A short paragraph, not a one-line rule.",
+    ),
+  howToSpot: z
+    .string()
+    .trim()
+    .min(40)
+    .max(MAX_TEACHING_FIELD_LENGTH.howToSpot)
+    .describe(
+      "REQUIRED. 'How to spot it next time': the observable symptom plus one or two concrete checks that confirm this cause, so the developer can recognize it without an AI.",
+    ),
+  relatedPitfalls: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_TEACHING_FIELD_LENGTH.relatedPitfalls)
+    .optional()
+    .describe(
+      "RECOMMENDED. 'Where else this bites': other forms the same mistake takes, in one to three short items.",
+    ),
   takeaway: z
     .string()
     .trim()

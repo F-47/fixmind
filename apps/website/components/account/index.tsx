@@ -9,11 +9,24 @@ import { useSessionQuery } from "@/services/queries";
 
 const POST_LOGIN_PATH_KEY = "fixmind:post-login-path";
 
+function toSameOriginPath(value: string | null): string | null {
+  if (!value?.startsWith("/")) return null;
+  let url: URL;
+  try {
+    url = new URL(value, window.location.origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== window.location.origin) return null;
+  if (url.pathname === "/account") return null;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  if (path.startsWith("//") || path.startsWith("/\\")) return null;
+  if (new URL(path, window.location.origin).origin !== window.location.origin) return null;
+  return path;
+}
+
 function safeNextPath(searchParams: URLSearchParams): string | null {
-  const next = searchParams.get("next");
-  if (!next?.startsWith("/") || next.startsWith("//")) return null;
-  if (next === "/account" || next.startsWith("/account?")) return null;
-  return next;
+  return toSameOriginPath(searchParams.get("next"));
 }
 
 export default function Account() {
@@ -31,7 +44,7 @@ export default function Account() {
 
     const next =
       safeNextPath(new URLSearchParams(searchParams?.toString() ?? "")) ??
-      sessionStorage.getItem(POST_LOGIN_PATH_KEY);
+      toSameOriginPath(sessionStorage.getItem(POST_LOGIN_PATH_KEY));
     if (!next) return;
 
     sessionStorage.removeItem(POST_LOGIN_PATH_KEY);

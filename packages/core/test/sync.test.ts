@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { deriveKey, encrypt } from "../src/crypto.js";
 import { createLessonStore, type LessonStore } from "../src/storage.js";
 import {
   autoPullOnStart,
   autoPushAfterSave,
   createSyncEngine,
   type Entitlement,
+  isSyncedLesson,
   type SessionTokens,
   type SyncBackend,
   type SyncRow,
@@ -645,4 +648,103 @@ test("pending pushes survive a store restart", async () => {
     else process.env.FIXMIND_DATA_DIR = previousDataDir;
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("a new sync account requires a passphrase of at least 12 characters", async () => {
+  const backend = new FakeBackend();
+  backend.grantEntitlement("dev@example.com");
+  await withMachine(async (store) => {
+    const engine = createSyncEngine(store, backend);
+    await assert.rejects(
+      engine.login({
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "anon-key",
+        email: "dev@example.com",
+        password: "hunter2",
+        passphrase: "short",
+      }),
+      /at least 12 characters/,
+    );
+    assert.equal(backend.records.size, 0, "no account is created with a weak passphrase");
+  })();
+});
+
+test("an account created with the legacy key settings still unlocks with a short passphrase", async () => {
+  const backend = new FakeBackend();
+  backend.grantEntitlement("dev@example.com");
+  const credentials = {
+    supabaseUrl: "https://example.supabase.co",
+    supabaseAnonKey: "anon-key",
+    email: "dev@example.com",
+    password: "hunter2",
+    passphrase: "short",
+  };
+  await backend.signUp(credentials.email, credentials.password);
+  const { userId } = await backend.signIn(credentials.email, credentials.password);
+  const legacySalt = randomBytes(16).toString("base64");
+  const verifier = encrypt("fixmind-sync-verify", deriveKey(credentials.passphrase, legacySalt));
+  backend.records.set(userId, {
+    salt: legacySalt,
+    verifierCiphertext: verifier.ciphertext,
+    verifierIv: verifier.iv,
+  });
+
+  await withMachine(async (store) => {
+    const engine = createSyncEngine(store, backend);
+    await engine.login(credentials);
+    await assert.rejects(
+      engine.login({ ...credentials, passphrase: "wrong" }),
+      /Incorrect passphrase/,
+    );
+  })();
+});
+
+test("pulled lessons with an unexpected shape are rejected", () => {
+  const valid = {
+    id: "lesson-1",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    tool: "claude",
+    projectPath: "/tmp/project",
+    title: "Title",
+    originalPrompt: "",
+    problem: "Problem",
+    mistake: "Mistake",
+    rootCause: "Root cause",
+    fixSummary: "Fix",
+    understanding: "unknown",
+    nextReviewAt: "2026-01-02T00:00:00.000Z",
+    status: "active",
+    reviewCount: 0,
+    concepts: [],
+    filesChanged: [],
+    reviewQuestions: [],
+    tags: [],
+    context: null,
+  };
+  assert.equal(isSyncedLesson(valid), true);
+  assert.equal(isSyncedLesson({ ...valid, title: 42 }), false);
+  assert.equal(isSyncedLesson({ ...valid, concepts: "not-an-array" }), false);
+  assert.equal(isSyncedLesson({ ...valid, howToSpot: { nested: true } }), false);
+  assert.equal(isSyncedLesson({ ...valid, reviewCount: Number.NaN }), false);
+  assert.equal(isSyncedLesson(null), false);
+  assert.equal(isSyncedLesson([valid]), false);
+});
+
+test("the passphrase minimum counts characters, not UTF-16 code units", async () => {
+  const backend = new FakeBackend();
+  backend.grantEntitlement("dev@example.com");
+  await withMachine(async (store) => {
+    const engine = createSyncEngine(store, backend);
+    await assert.rejects(
+      engine.login({
+        supabaseUrl: "https://example.supabase.co",
+        supabaseAnonKey: "anon-key",
+        email: "dev@example.com",
+        password: "hunter2",
+        passphrase: String.fromCodePoint(0x1f511).repeat(6),
+      }),
+      /at least 12 characters/,
+    );
+  })();
 });

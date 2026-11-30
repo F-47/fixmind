@@ -72,6 +72,16 @@ function triggerExists(filePath: string, name: string): boolean {
   }
 }
 
+function dropArticleColumns(legacy: DatabaseSync): void {
+  legacy.exec("DROP TRIGGER IF EXISTS lessons_fts_au");
+  legacy.exec("DROP TRIGGER IF EXISTS lessons_fts_ad");
+  legacy.exec("DROP TRIGGER IF EXISTS lessons_fts_ai");
+  legacy.exec("DROP TABLE IF EXISTS lessons_fts");
+  for (const column of ["context", "concept_explanation", "how_to_spot", "related_pitfalls"]) {
+    legacy.exec(`ALTER TABLE lessons DROP COLUMN ${column}`);
+  }
+}
+
 function downgradeToPreVersioning(filePath: string): void {
   const legacy = new DatabaseSync(filePath);
   legacy.exec("DROP TRIGGER lessons_fts_au");
@@ -80,6 +90,7 @@ function downgradeToPreVersioning(filePath: string): void {
   legacy.exec("DROP TABLE lessons_fts");
   legacy.exec("ALTER TABLE lessons DROP COLUMN ease");
   legacy.exec("ALTER TABLE lessons DROP COLUMN last_interval_days");
+  dropArticleColumns(legacy);
   legacy.exec("PRAGMA user_version = 0");
   legacy.close();
 }
@@ -94,7 +105,7 @@ test("a fresh store creates the schema, indexes, and fts index", () => {
     store.close();
   }
 
-  assert.equal(readUserVersion(filePath), 3);
+  assert.equal(readUserVersion(filePath), 5);
   assert.ok(tableExists(filePath, "lessons"));
   assert.ok(tableExists(filePath, "lessons_fts"));
   assert.ok(!fs.existsSync(`${filePath}.bak`));
@@ -116,7 +127,7 @@ test("a pre-versioning database is migrated, backed up, and rebuilt into fts", (
   const migrated = createLessonStore(filePath);
   try {
     assert.ok(fs.existsSync(`${filePath}.bak`));
-    assert.equal(readUserVersion(filePath), 3);
+    assert.equal(readUserVersion(filePath), 5);
     assert.ok(tableExists(filePath, "lessons_fts"));
     const found = migrated.search("legacy hydration");
     assert.equal(found.length, 1);
@@ -141,7 +152,7 @@ test("reopening a migrated database is a no-op and does not rewrite the backup",
 
   const second = createLessonStore(filePath);
   try {
-    assert.equal(readUserVersion(filePath), 3);
+    assert.equal(readUserVersion(filePath), 5);
     assert.equal(second.search("async timing").length, 1);
   } finally {
     second.close();
@@ -294,6 +305,7 @@ function downgradeToPreV3(filePath: string): void {
   const legacy = new DatabaseSync(filePath);
   legacy.exec("ALTER TABLE lessons DROP COLUMN ease");
   legacy.exec("ALTER TABLE lessons DROP COLUMN last_interval_days");
+  dropArticleColumns(legacy);
   legacy.exec("PRAGMA user_version = 2");
   legacy.close();
 }
@@ -318,7 +330,7 @@ test("migration v3 seeds existing schedules from the legacy formula", () => {
 
   const migrated = createLessonStore(filePath);
   try {
-    assert.equal(readUserVersion(filePath), 3);
+    assert.equal(readUserVersion(filePath), 5);
 
     const seededUnderstood = migrated.get(understood.id);
     assert.equal(seededUnderstood?.lastIntervalDays, 28);
@@ -355,5 +367,29 @@ test("lessons synced from older clients keep working without ease data", () => {
     assert.equal(restored?.lastIntervalDays, null);
   } finally {
     store.close();
+  }
+});
+
+test("migration v5 rebuilds the search index to cover the article sections", () => {
+  const filePath = tempDatabasePath();
+  const store = createLessonStore(filePath);
+  const saved = store.save(
+    lessonInput({ relatedPitfalls: "Response bodies are single-use streams." }),
+  );
+  store.close();
+
+  const legacy = new DatabaseSync(filePath);
+  legacy.exec("PRAGMA user_version = 4");
+  legacy.close();
+
+  const reopened = createLessonStore(filePath);
+  try {
+    assert.equal(readUserVersion(filePath), 5);
+    assert.deepEqual(
+      reopened.search("single-use").map((lesson) => lesson.id),
+      [saved.id],
+    );
+  } finally {
+    reopened.close();
   }
 });

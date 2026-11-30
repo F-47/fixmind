@@ -17,7 +17,8 @@ export type MemoryMatchField =
   | "rootCause"
   | "fixSummary"
   | "takeaway"
-  | "scope";
+  | "scope"
+  | "explanation";
 
 export interface MemoryMatchDetail {
   score: number;
@@ -50,6 +51,7 @@ const MEMORY_MATCH_FIELD_LABELS: Record<MemoryMatchField, string> = {
   fixSummary: "fix summary",
   takeaway: "takeaway",
   scope: "scope",
+  explanation: "explanation",
 };
 
 const FIELD_WEIGHTS = {
@@ -62,6 +64,7 @@ const FIELD_WEIGHTS = {
   fixSummary: 2,
   takeaway: 2,
   whenNotApplicable: 1,
+  explanation: 1,
   filesChanged: 2,
   tags: 2,
 } as const;
@@ -164,6 +167,14 @@ function scoreLesson(lesson: Lesson, terms: string[], query: string): ScoredLess
       label: "scope",
       text: lesson.whenNotApplicable ?? "",
       weight: FIELD_WEIGHTS.whenNotApplicable,
+      specific: 1,
+    },
+    {
+      label: "explanation",
+      text: [lesson.context, lesson.conceptExplanation, lesson.howToSpot, lesson.relatedPitfalls]
+        .filter(Boolean)
+        .join(" "),
+      weight: FIELD_WEIGHTS.explanation,
       specific: 1,
     },
   ];

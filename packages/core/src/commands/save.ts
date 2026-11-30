@@ -143,6 +143,10 @@ function requiredTextSpecs(context: LessonDraftContext): RequiredTextSpec[] {
     ["mistake", "mistake", "Mistake", defaults?.mistake ?? ""],
     ["rootCause", "root-cause", "Root cause", defaults?.rootCause ?? ""],
     ["fixSummary", "fix-summary", "Fix summary", defaults?.fixSummary ?? ""],
+    ["context", "context", "The situation, in general terms (optional)", ""],
+    ["conceptExplanation", "concept-explanation", "How it really works (optional)", ""],
+    ["howToSpot", "how-to-spot", "How to spot it next time (optional)", ""],
+    ["relatedPitfalls", "related-pitfalls", "Where else this bites (optional)", ""],
     ["takeaway", "takeaway", "One-sentence takeaway", defaults?.takeaway ?? ""],
     [
       "mistakePattern",

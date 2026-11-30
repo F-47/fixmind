@@ -186,6 +186,7 @@ fixmind save-manual \
 | Flag | Notes |
 |---|---|
 | `--title`, `--problem`, `--mistake`, `--root-cause`, `--fix-summary`, `--takeaway`, `--when-not-applicable`, `--concepts` | Required fields - see [Lesson Schema](lesson-schema.md). |
+| `--context`, `--concept-explanation`, `--how-to-spot`, `--related-pitfalls` | The article sections: the situation in general terms, how the underlying mechanism works, how to recognize the bug next time, and other forms of the same mistake. Optional on the CLI; required when an agent saves through MCP. |
 | `--original-prompt` | What you originally asked for. |
 | `--mistake-pattern` | Short reusable category, e.g. "Stale closure". |
 | `--concepts`, `--files-changed`, `--tags` | Comma-separated lists. When Git is available, `--files-changed` is seeded from the current diff if omitted, and the interactive prompts may prefill `mistake-pattern`, `concepts`, and `code-example` from the same diff. |

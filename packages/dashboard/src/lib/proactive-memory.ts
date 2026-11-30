@@ -65,7 +65,7 @@ export function findProactiveMemoryMatches(
   return lessons
     .filter((lesson) => lesson.id !== currentLesson.id && lesson.status === "active")
     .map((lesson) => scoreMemoryMatch(currentLesson, lesson, currentTokens))
-    .filter((match) => match.score >= 7)
+    .filter((match) => match.score >= 7 && sharesSpecificSignal(match))
     .sort(
       (a, b) =>
         b.score - a.score ||
@@ -73,6 +73,12 @@ export function findProactiveMemoryMatches(
         b.lesson.updatedAt.localeCompare(a.lesson.updatedAt),
     )
     .slice(0, limit);
+}
+
+const SPECIFIC_FIELDS: ReadonlySet<string> = new Set(["pattern", "files", "concepts", "tags"]);
+
+function sharesSpecificSignal(match: ProactiveMemoryMatch): boolean {
+  return match.matchedFields.some((field) => SPECIFIC_FIELDS.has(field));
 }
 
 function scoreMemoryMatch(
