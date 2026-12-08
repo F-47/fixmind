@@ -28,9 +28,9 @@
     "build:website": "npm run build -w @fixmind/website"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^22.15.0",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.1.0",
     "typescript": "^5.8.3"
   }
 }
