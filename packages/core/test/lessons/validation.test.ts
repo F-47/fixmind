@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assessLessonQuality, validateLessonInput } from "../src/validation.js";
-import { lessonQualityCases } from "./fixtures/lesson-quality-cases.js";
+import { assessLessonQuality, validateLessonInput } from "../../src/lessons/index.js";
+import { lessonQualityCases } from "../fixtures/lesson-quality-cases.js";
 
 function lesson(overrides: Record<string, unknown> = {}) {
   return validateLessonInput({

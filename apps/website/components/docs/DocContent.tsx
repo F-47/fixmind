@@ -7,7 +7,8 @@ import remarkGfm from "remark-gfm";
 import { CommandSnippet } from "@/components/ui/CommandSnippet";
 import { cn } from "@/lib/cn";
 import { trackUmamiEvent } from "@/lib/umami";
-import { highlightText, normalizeSearchQuery, resolveDocLink } from "./docs-data";
+import { resolveDocLink } from "./docs-data";
+import { highlightText, normalizeSearchQuery } from "./docs-search";
 
 type DocContentProps = {
   content: string;

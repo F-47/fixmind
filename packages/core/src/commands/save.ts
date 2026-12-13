@@ -8,18 +8,13 @@ import {
   type LessonTemplate,
   lessonTemplateOptions,
 } from "../lesson-templates.js";
-import type { LessonStore } from "../storage.js";
-import type { LessonInput } from "../types.js";
-import {
-  assessLessonQuality,
-  formatLessonQualityFeedback,
-  validateLessonInput,
-} from "../validation.js";
+import type { Lessons } from "../lessons/index.js";
+import { formatLessonQualityFeedback } from "../lessons/index.js";
 import { createLessonFieldReader } from "./lesson-fields.js";
 import type { CommandDefinition } from "./registry.js";
 
 async function saveLesson(
-  store: LessonStore,
+  lessons: Lessons,
   options: Record<string, string | boolean>,
 ): Promise<void> {
   const git = readGitContext();
@@ -29,18 +24,15 @@ async function saveLesson(
   if (interactive && template) note(template.description, template.label, common);
   const gitAutofill = buildGitAutofill(git);
   showWorkingTree(git.stat, interactive);
-  const input = await buildLessonInput({
+  const draft = await buildLessonDraft({
     git,
     interactive,
     options,
     template,
     autofill: gitAutofill,
   });
-  const quality = assessLessonQuality(input);
-  const saved = store.save(input);
-  const { autoPushAfterSave } = await import("../sync.js");
-  await autoPushAfterSave(store);
-  reportSavedLesson(saved, formatLessonQualityFeedback(quality), interactive);
+  const { lesson, quality } = lessons.save(draft, "cli");
+  reportSavedLesson(lesson, formatLessonQualityFeedback(quality), interactive);
 }
 
 function introduceSave(interactive: boolean): void {
@@ -75,11 +67,11 @@ interface LessonDraftContext {
   autofill: ReturnType<typeof buildGitAutofill>;
 }
 
-async function buildLessonInput(context: LessonDraftContext): Promise<LessonInput> {
+async function buildLessonDraft(context: LessonDraftContext): Promise<Record<string, unknown>> {
   const { git, interactive, options, template, autofill: gitAutofill } = context;
   const reader = createLessonFieldReader(interactive, options);
   const textFields = await readRequiredTextFields(reader, context);
-  return validateLessonInput({
+  return {
     tool: optionString(options.tool) ?? "manual",
     projectPath: process.cwd(),
     ...textFields,
@@ -89,7 +81,7 @@ async function buildLessonInput(context: LessonDraftContext): Promise<LessonInpu
     understanding: optionString(options.understanding) ?? "unknown",
     sourceDiff: git.sourceDiff,
     tags: await readTags(reader),
-  });
+  };
 }
 
 async function readFilesChanged(reader: LessonFieldReader, files: string[]): Promise<string[]> {
@@ -209,5 +201,5 @@ export const saveCommand: CommandDefinition = {
     "  fixmind save [--title ... --problem ... --mistake ... --root-cause ...]  (interactive template picker; Git autofill from the current diff)",
   ],
   kind: "store",
-  run: ({ options, store }) => saveLesson(store, options),
+  run: ({ options, lessons }) => saveLesson(lessons, options),
 };

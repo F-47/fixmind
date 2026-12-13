@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { parseArgs as parseCliArgs } from "./cli-utils.js";
+import { PromptCancelledError, parseArgs as parseCliArgs } from "./cli-utils.js";
 import { buildHelpText, findCommand, isStoreCommand } from "./commands/registry.js";
-import { createLessonStore, initializeDataDirectory } from "./storage.js";
+import { createLessons, pushOnFlush } from "./lessons/index.js";
+import { createLessonStore, initializeDataDirectory } from "./storage/index.js";
 import { readInstalledVersion } from "./version.js";
 
 const VERSION = readInstalledVersion();
@@ -26,10 +27,16 @@ async function main(): Promise<void> {
   if (isStoreCommand(command)) {
     initializeDataDirectory();
     const store = createLessonStore();
+    const push = pushOnFlush(store);
+    const lessons = createLessons({ store, onChange: push.onChange });
     try {
-      await command.run({ options: args.options, positionals: args.positionals, store });
+      await command.run({ options: args.options, positionals: args.positionals, store, lessons });
     } finally {
-      store.close();
+      try {
+        await push.flush();
+      } finally {
+        store.close();
+      }
     }
     return;
   }
@@ -38,6 +45,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
+  if (error instanceof PromptCancelledError) return;
   const message = error instanceof Error ? error.message : String(error);
   const cause =
     error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined;

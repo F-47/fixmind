@@ -4,14 +4,35 @@ All notable changes to the `fixmind` package are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.31]
+
 ### Security
 
+- `cross-spawn` 7.1.2 fixes command-injection and argument-injection issues on Windows. It ships through the MCP SDK.
 - The local dashboard API no longer returns stringified non-Error exceptions, which could include stack traces; it answers "Unexpected error." instead.
 - Desktop: `tauri-plugin-updater` 2.14.1 replaces the vulnerable `zip` 4.x (including a critical archive-cloaking file-overwrite issue) with `zip` 9, and `rustls` 0.23.46 fixes TLS secrets leaking through debug formatting. Tauri moves to 2.13, which also brings `glib` 0.22 and clears its unsound-iterator advisory on Linux.
 
+### Added
+
+- Deleted lessons now sync. Deleting a lesson, from the CLI or the dashboard, removes it from your other devices at their next sync, and a fresh device no longer downloads lessons you deleted. If a delete on one device and an edit on another conflict, the later one wins. Deletions made while sync is off are sent once you sign in.
+- **Upgrade note:** deletions made before this version left no record, so those lessons can still come back on a new device or after a fresh sign-in. Delete them again after upgrading and the deletion will sync.
+
 ### Changed
 
+- Reset all data in the dashboard now deletes your lessons on all your synced devices, not just this one. The confirmation dialog says so.
+- Edits, reviews, and supersedes now push to sync without waiting for the next save or dashboard start. CLI commands push once before they exit, and the MCP server and dashboard push about two seconds after the first change, batching any changes made in that window.
+- `fixmind edit` rejects an edit that would leave a required field empty, including the takeaway and "when this doesn't apply", instead of storing it blank. Length limits and the line-break check on code examples apply only to the fields you change, so older lessons can still be edited.
+- In `fixmind review`, an empty answer now counts as skipped, as it already did in the dashboard.
+- Saving a lesson that supersedes another happens in one step: both changes are saved, or neither.
 - Dependency updates: `@clack/prompts` 1.9, `@supabase/supabase-js` 2.119, React 19.3, `lucide-react` 1.82, Tailwind CSS 4.3.5, and Biome 2.6 (which now also formats Markdown tables); desktop `tauri-plugin-notification` 2.7, `tauri-plugin-shell` 2.6, and `serde_json` 1.0.154.
+
+### Fixed
+
+- Cancelling a CLI prompt with Ctrl+C no longer skips the sync push: reviews finished before the cancel are still pushed.
+- After a successful auto-sync push, the CLI no longer stays open for up to 10 seconds waiting on a leftover timeout.
+- An unreadable sync config no longer fails the command that saved a lesson: auto-sync prints a warning instead, and the 10-second limit now also covers the sign-in and entitlement check.
+- Auto-sync now warns when the sync service can't be checked, for example on a network error or a server error during the session or subscription check. Previously it skipped the sync silently, as if you were signed out. A signed-out user or an inactive subscription still skips quietly.
+- The dashboard starts even when the sync config is unreadable. Auto-pull and auto-push warn and skip, and auto-pull's 10-second limit also covers its sign-in and entitlement check.
 
 ## [1.0.30]
 

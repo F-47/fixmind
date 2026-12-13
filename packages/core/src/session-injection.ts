@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { commandExists, type SetupScope } from "./setup.js";
-import type { LessonStore } from "./storage.js";
+import { commandExists, type SetupScope } from "./setup/index.js";
+import type { LessonStore } from "./storage/index.js";
 import type { Lesson } from "./types.js";
 import { isRecord } from "./utils.js";
 

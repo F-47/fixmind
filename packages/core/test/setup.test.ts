@@ -9,7 +9,7 @@ import {
   configurePermissions,
   genericMcpConfiguration,
   mcpServerCommand,
-} from "../src/setup.js";
+} from "../src/setup/index.js";
 
 test("builds a Windows-compatible local MCP command", () => {
   assert.deepEqual(mcpServerCommand("win32"), {

@@ -1,4 +1,4 @@
-import type { LessonStore } from "../storage.js";
+import type { LessonStore } from "../storage/index.js";
 import type { Lesson } from "../types.js";
 
 export function findLesson(store: LessonStore, idOrPrefix: string): Lesson {

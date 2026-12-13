@@ -6,6 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { CANCEL_SYMBOL } from "@clack/prompts";
+import { PromptCancelledError, unwrap } from "../src/cli-utils.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -257,4 +259,9 @@ test("delete without an id exits 1 with usage", async () => {
   const result = await runCli(["delete"], directory);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /Usage: fixmind delete <id> \[--yes\]/);
+});
+
+test("a cancelled prompt throws instead of exiting, so the CLI can still push", () => {
+  assert.throws(() => unwrap(CANCEL_SYMBOL), PromptCancelledError);
+  assert.equal(unwrap("answer"), "answer");
 });

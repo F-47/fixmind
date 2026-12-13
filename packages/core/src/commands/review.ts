@@ -1,11 +1,12 @@
 import { stdin, stdout } from "node:process";
 import { intro, log, note, outro, select, text } from "@clack/prompts";
 import { common, unwrap } from "../cli-utils.js";
-import type { LessonStore } from "../storage.js";
-import type { ReviewQuestion, Understanding } from "../types.js";
+import type { Lessons } from "../lessons/index.js";
+import type { LessonStore } from "../storage/index.js";
+import type { Understanding } from "../types.js";
 import type { CommandDefinition } from "./registry.js";
 
-async function review(store: LessonStore): Promise<void> {
+async function review(store: LessonStore, lessons: Lessons): Promise<void> {
   if (!stdin.isTTY || !stdout.isTTY) {
     throw new Error("The review command requires an interactive terminal.");
   }
@@ -23,7 +24,7 @@ async function review(store: LessonStore): Promise<void> {
       lesson.title,
       common,
     );
-    const questions: ReviewQuestion[] = [];
+    const answers: Record<string, string> = {};
     for (const question of lesson.reviewQuestions) {
       const answer = unwrap(
         await text({
@@ -31,18 +32,12 @@ async function review(store: LessonStore): Promise<void> {
           ...common,
         }),
       );
-      const skipped = answer.toLocaleLowerCase() === "skip";
-      questions.push({
-        ...question,
-        userAnswer: skipped ? undefined : answer,
-        status: skipped ? "skipped" : "answered",
-      });
-      if (!skipped) {
-        log.info(`Expected: ${question.expectedAnswer}`, common);
-      }
+      if (answer.toLocaleLowerCase() === "skip") continue;
+      answers[question.id] = answer;
+      log.info(`Expected: ${question.expectedAnswer}`, common);
     }
     const understanding = await askUnderstanding();
-    const updated = store.updateReview(lesson.id, questions, understanding);
+    const updated = lessons.review(lesson.id, answers, understanding);
     log.info(`Review saved. Next review: ${updated.nextReviewAt}`, common);
   }
   outro("Review session complete.", common);
@@ -79,5 +74,5 @@ export const reviewCommand: CommandDefinition = {
   names: ["review"],
   usage: ["  fixmind review"],
   kind: "store",
-  run: ({ store }) => review(store),
+  run: ({ store, lessons }) => review(store, lessons),
 };

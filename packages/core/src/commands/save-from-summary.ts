@@ -1,16 +1,13 @@
 import fs from "node:fs";
 import { stdin } from "node:process";
 import { optionString } from "../cli-utils.js";
-import type { LessonStore } from "../storage.js";
-import {
-  assessLessonQuality,
-  formatLessonQualityFeedback,
-  validateLessonInput,
-} from "../validation.js";
+import type { Lessons } from "../lessons/index.js";
+import { formatLessonQualityFeedback } from "../lessons/index.js";
+import { isRecord } from "../utils.js";
 import type { CommandDefinition } from "./registry.js";
 
 async function saveLessonFromSummary(
-  store: LessonStore,
+  lessons: Lessons,
   options: Record<string, string | boolean>,
 ): Promise<void> {
   const file = optionString(options.file);
@@ -23,23 +20,9 @@ async function saveLessonFromSummary(
   } catch (error) {
     throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const input = validateLessonInput(parsed);
-  input.projectPath ??= process.cwd();
-
-  const quality = assessLessonQuality(input);
-  if (quality.errors.length > 0) {
-    throw new Error(
-      [
-        "This lesson was not saved - it doesn't look like a learning-worthy fix yet:",
-        ...quality.errors.map((message) => `- ${message}`),
-      ].join("\n"),
-    );
-  }
-
-  const saved = store.save(input);
-  const { autoPushAfterSave } = await import("../sync.js");
-  await autoPushAfterSave(store);
-  console.log(`Saved lesson ${saved.id}: ${saved.title}`);
+  const draft = isRecord(parsed) ? { projectPath: process.cwd(), ...parsed } : parsed;
+  const { lesson, quality } = lessons.save(draft, "summary");
+  console.log(`Saved lesson ${lesson.id}: ${lesson.title}`);
   const qualityLines = formatLessonQualityFeedback(quality);
   if (qualityLines.length > 0) console.log(qualityLines.join("\n"));
 }
@@ -54,5 +37,5 @@ export const saveFromSummaryCommand: CommandDefinition = {
   names: ["save-from-summary", "save-ai-summary"],
   usage: ["  fixmind save-from-summary [--file lesson.json] < lesson.json"],
   kind: "store",
-  run: ({ options, store }) => saveLessonFromSummary(store, options),
+  run: ({ options, lessons }) => saveLessonFromSummary(lessons, options),
 };
