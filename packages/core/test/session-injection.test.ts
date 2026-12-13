@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { validateLessonInput } from "../src/lessons/index.js";
 import {
   configureCursorMemoryRule,
   configureSessionStartHook,
@@ -10,8 +11,7 @@ import {
   injectionHookCommand,
   selectInjectionLessons,
 } from "../src/session-injection.js";
-import { createLessonStore } from "../src/storage.js";
-import { validateLessonInput } from "../src/validation.js";
+import { createLessonStore } from "../src/storage/index.js";
 
 function lessonInput(overrides: Record<string, unknown> = {}) {
   return validateLessonInput({

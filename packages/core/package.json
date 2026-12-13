@@ -1,6 +1,6 @@
 {
   "name": "fixmind",
-  "version": "1.0.30",
+  "version": "1.0.31",
   "description": "Local-first learning lessons for developers working with AI coding agents.",
   "type": "module",
   "homepage": "https://fixmind.dev",
@@ -23,14 +23,14 @@
     "chmod:bin": "node -e \"require('fs').chmodSync('dist/src/cli.js', 0o755); require('fs').chmodSync('dist/src/launcher.js', 0o755)\"",
     "copy:dashboard": "node -e \"require('fs').cpSync('../dashboard/dist','dist/dashboard',{recursive:true})\"",
     "sync:docs": "node scripts/sync-docs.mjs",
-    "test": "npm run build && node --no-warnings --test dist/test/*.test.js",
+    "test": "npm run build && node --no-warnings --test \"dist/test/**/*.test.js\"",
     "prepack": "npm run build",
     "fixmind": "node dist/src/launcher.js"
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.0",
     "zod": "^4.6.7"
   },
   "engines": {

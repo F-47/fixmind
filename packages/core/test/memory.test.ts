@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { getMemoryLessons, getMemoryResults } from "../src/memory.js";
-import { createLessonStore } from "../src/storage.js";
+import { createLessonStore } from "../src/storage/index.js";
 
 function lessonInput(
   title: string,

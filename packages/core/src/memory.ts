@@ -1,4 +1,4 @@
-import type { LessonStore } from "./storage.js";
+import type { LessonStore } from "./storage/index.js";
 import type { Lesson, Tag } from "./types.js";
 
 export interface MemoryOptions {

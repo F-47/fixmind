@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { readConfig, writeConfig } from "../src/config.js";
-import { buildMcpInstructions } from "../src/mcp.js";
+import { buildMcpInstructions } from "../src/mcp-instructions.js";
 
 test("config defaults to strict capture mode", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-config-"));

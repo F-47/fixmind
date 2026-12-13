@@ -155,6 +155,16 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 6,
+    name: "record deleted lessons for sync",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS lesson_tombstones (
+        lesson_id TEXT PRIMARY KEY,
+        deleted_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];
 
 function readUserVersion(db: DatabaseSync): number {

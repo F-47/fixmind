@@ -44,7 +44,7 @@ There is no `import` command yet. To restore on a new machine, copy `learning.db
 
 ## How do I wipe everything and start over?
 
-There is no CLI command for this on purpose. It is the one truly irreversible action, so Fixmind keeps it behind a confirmation dialog in the dashboard. Open `fixmind dashboard`, then go to Backup & export and choose Reset all data. Export a backup first if you might want anything back later.
+There is no CLI command for this on purpose. It is the one truly irreversible action, so Fixmind keeps it behind a confirmation dialog in the dashboard. Open `fixmind dashboard`, then go to Backup & export and choose Reset all data. With sync on, this deletes your lessons on all your synced devices too. Export a backup first if you might want anything back later.
 
 ## What if a saved lesson turns out to be wrong?
 

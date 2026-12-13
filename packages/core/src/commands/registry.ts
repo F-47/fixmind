@@ -1,11 +1,5 @@
-import {
-  loginCommand,
-  logoutCommand,
-  settingsCommand,
-  setup as setupRunner,
-  syncCommand,
-} from "../cli-sync.js";
-import type { LessonStore } from "../storage.js";
+import type { Lessons } from "../lessons/index.js";
+import type { LessonStore } from "../storage/index.js";
 import { dashboardCommand } from "./dashboard-server.js";
 import { dataCommand } from "./data.js";
 import { deleteCommand } from "./delete.js";
@@ -16,15 +10,19 @@ import { hooksCommand } from "./hooks.js";
 import { injectCommand } from "./inject.js";
 import { insightsCommand } from "./insights.js";
 import { listCommand } from "./list.js";
+import { loginCommand, logoutCommand } from "./login.js";
 import { mcpCommand } from "./mcp-server.js";
 import { memoryCommand } from "./memory.js";
 import { reviewCommand } from "./review.js";
 import { saveCommand } from "./save.js";
 import { saveFromSummaryCommand } from "./save-from-summary.js";
 import { searchCommand } from "./search.js";
+import { settingsCommand } from "./settings.js";
+import { setupCommand } from "./setup.js";
 import { statsCommand } from "./stats.js";
 import { statusCommand } from "./status.js";
 import { supersedeCommand } from "./supersede.js";
+import { syncCommand } from "./sync.js";
 
 export type CommandOptions = Record<string, string | boolean>;
 
@@ -35,6 +33,7 @@ export interface StandaloneCommandArgs {
 
 export interface StoreCommandArgs extends StandaloneCommandArgs {
   store: LessonStore;
+  lessons: Lessons;
 }
 
 export interface StandaloneCommand {
@@ -58,20 +57,8 @@ export function isStoreCommand(command: CommandDefinition): command is StoreComm
 }
 
 export const commands: readonly CommandDefinition[] = [
-  {
-    names: ["setup"],
-    usage: [
-      "  fixmind setup [--client codex,claude,cursor,opencode,vscode,copilot,pi] [--scope user|project] [--capture-mode strict|balanced] [--dry-run] [--no-dashboard] [--starter-pack] [--session-start-hook]",
-    ],
-    kind: "standalone",
-    run: ({ options }) => setupRunner(options),
-  },
-  {
-    names: ["settings"],
-    usage: ["  fixmind settings [--capture-mode strict|balanced]"],
-    kind: "standalone",
-    run: ({ options }) => settingsCommand(options),
-  },
+  setupCommand,
+  settingsCommand,
   memoryCommand,
   dashboardCommand,
   dataCommand,
@@ -80,27 +67,9 @@ export const commands: readonly CommandDefinition[] = [
   hooksCommand,
   diagnosticsCommand,
   insightsCommand,
-  {
-    names: ["login"],
-    usage: [
-      "  fixmind login [--url <supabase-url> --key <anon-key> --passphrase ...]  (opens browser for GitHub sign in)",
-      "  fixmind login --password-login --email ... --password ... --passphrase ...  (email/password instead)",
-    ],
-    kind: "standalone",
-    run: ({ options }) => loginCommand(options),
-  },
-  {
-    names: ["logout"],
-    usage: ["  fixmind logout"],
-    kind: "standalone",
-    run: () => logoutCommand(),
-  },
-  {
-    names: ["sync"],
-    usage: ["  fixmind sync push", "  fixmind sync pull", "  fixmind sync status"],
-    kind: "standalone",
-    run: ({ positionals }) => syncCommand(positionals[0]),
-  },
+  loginCommand,
+  logoutCommand,
+  syncCommand,
   saveCommand,
   saveFromSummaryCommand,
   listCommand,
