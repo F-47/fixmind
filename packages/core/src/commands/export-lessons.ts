@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { optionString } from "../cli-utils.js";
 import { lessonsToAnki, lessonsToJson, lessonsToMarkdown } from "../export.js";
-import type { LessonStore } from "../storage.js";
+import type { LessonStore } from "../storage/index.js";
 import { findLesson } from "./find-lesson.js";
 import type { CommandDefinition } from "./registry.js";
 

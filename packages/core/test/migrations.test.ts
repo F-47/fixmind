@@ -4,10 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { validateLessonInput } from "../src/lessons/index.js";
 import { getMemoryResults } from "../src/memory.js";
-import { createLessonStore } from "../src/storage.js";
+import { createLessonStore } from "../src/storage/index.js";
 import type { Lesson } from "../src/types.js";
-import { validateLessonInput } from "../src/validation.js";
 
 function tempDatabasePath(): string {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-migrations-"));
@@ -105,9 +105,10 @@ test("a fresh store creates the schema, indexes, and fts index", () => {
     store.close();
   }
 
-  assert.equal(readUserVersion(filePath), 5);
+  assert.equal(readUserVersion(filePath), 6);
   assert.ok(tableExists(filePath, "lessons"));
   assert.ok(tableExists(filePath, "lessons_fts"));
+  assert.ok(tableExists(filePath, "lesson_tombstones"));
   assert.ok(!fs.existsSync(`${filePath}.bak`));
 });
 
@@ -127,7 +128,7 @@ test("a pre-versioning database is migrated, backed up, and rebuilt into fts", (
   const migrated = createLessonStore(filePath);
   try {
     assert.ok(fs.existsSync(`${filePath}.bak`));
-    assert.equal(readUserVersion(filePath), 5);
+    assert.equal(readUserVersion(filePath), 6);
     assert.ok(tableExists(filePath, "lessons_fts"));
     const found = migrated.search("legacy hydration");
     assert.equal(found.length, 1);
@@ -152,7 +153,7 @@ test("reopening a migrated database is a no-op and does not rewrite the backup",
 
   const second = createLessonStore(filePath);
   try {
-    assert.equal(readUserVersion(filePath), 5);
+    assert.equal(readUserVersion(filePath), 6);
     assert.equal(second.search("async timing").length, 1);
   } finally {
     second.close();
@@ -330,7 +331,7 @@ test("migration v3 seeds existing schedules from the legacy formula", () => {
 
   const migrated = createLessonStore(filePath);
   try {
-    assert.equal(readUserVersion(filePath), 5);
+    assert.equal(readUserVersion(filePath), 6);
 
     const seededUnderstood = migrated.get(understood.id);
     assert.equal(seededUnderstood?.lastIntervalDays, 28);
@@ -384,7 +385,7 @@ test("migration v5 rebuilds the search index to cover the article sections", () 
 
   const reopened = createLessonStore(filePath);
   try {
-    assert.equal(readUserVersion(filePath), 5);
+    assert.equal(readUserVersion(filePath), 6);
     assert.deepEqual(
       reopened.search("single-use").map((lesson) => lesson.id),
       [saved.id],

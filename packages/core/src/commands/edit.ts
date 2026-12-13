@@ -1,7 +1,8 @@
 import { stdin, stdout } from "node:process";
 import { intro, note, outro } from "@clack/prompts";
 import { common, optionString, parseList } from "../cli-utils.js";
-import type { LessonStore } from "../storage.js";
+import type { Lessons } from "../lessons/index.js";
+import type { LessonStore } from "../storage/index.js";
 import type { Lesson, LessonInput, Understanding } from "../types.js";
 import { findLesson } from "./find-lesson.js";
 import { createLessonFieldReader } from "./lesson-fields.js";
@@ -9,6 +10,7 @@ import type { CommandDefinition } from "./registry.js";
 
 async function editLesson(
   store: LessonStore,
+  lessons: Lessons,
   idOrPrefix: string,
   options: Record<string, string | boolean>,
 ): Promise<void> {
@@ -20,7 +22,7 @@ async function editLesson(
     note("Press Enter to keep the current value.", "Tip", common);
   }
 
-  const updated = store.update(
+  const updated = lessons.edit(
     lesson.id,
     await buildLessonUpdate({
       lesson,
@@ -135,9 +137,9 @@ export const editCommand: CommandDefinition = {
   names: ["edit"],
   usage: ["  fixmind edit <id> [--title ... --problem ... ...]"],
   kind: "store",
-  run: ({ options, positionals, store }) => {
+  run: ({ options, positionals, store, lessons }) => {
     const id = positionals[0];
     if (!id) throw new Error("Usage: fixmind edit <id> [--title ... --problem ...]");
-    return editLesson(store, id, options);
+    return editLesson(store, lessons, id, options);
   },
 };

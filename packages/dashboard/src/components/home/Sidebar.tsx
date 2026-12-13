@@ -116,8 +116,8 @@ export function Sidebar({ data, resetDialogRef, setConfirmingReset, resetAll }: 
                     Delete all {data.summary.total} lesson(s)?
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted">
-                    Export a backup first if you want to keep them. This action permanently removes
-                    every lesson and cannot be undone.
+                    Export a backup first if you want to keep them. This permanently removes every
+                    lesson on all your synced devices and cannot be undone.
                   </p>
                 </div>
               </div>

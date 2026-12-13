@@ -5,7 +5,7 @@ import { readConfig } from "./config.js";
 import { readGitContext } from "./git.js";
 import { buildGitAutofill } from "./git-autofill.js";
 import { configPath } from "./paths.js";
-import { detectClients } from "./setup.js";
+import { detectClients } from "./setup/index.js";
 import { isRecord } from "./utils.js";
 
 const FIXMIND_SAVE_TOOL = "mcp__fixmind__save_lesson";

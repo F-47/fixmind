@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createLessonStore, type LessonStore, toSyncPayload } from "../src/storage.js";
-import { validateLessonInput } from "../src/validation.js";
+import { validateLessonInput } from "../src/lessons/index.js";
+import { createLessonStore, type LessonStore, toSyncPayload } from "../src/storage/index.js";
 
 function input(overrides: Record<string, unknown> = {}) {
   return validateLessonInput({
@@ -161,10 +161,8 @@ test("updates a lesson, preserving untouched fields and bumping updatedAt", () =
   });
 });
 
-test("update rejects empty required fields and unknown ids", () => {
+test("update rejects unknown ids", () => {
   withStore((store) => {
-    const saved = store.save(input());
-    assert.throws(() => store.update(saved.id, { title: "  " }), /title is required/);
     assert.throws(() => store.update("missing-id", { title: "New" }), /Lesson not found/);
   });
 });

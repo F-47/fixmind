@@ -1,6 +1,6 @@
 import { numberOption } from "../cli-utils.js";
 import { formatMemoryResults, getMemoryResults } from "../memory.js";
-import { createLessonStore, initializeDataDirectory } from "../storage.js";
+import { createLessonStore, initializeDataDirectory } from "../storage/index.js";
 import type { CommandDefinition } from "./registry.js";
 
 export const memoryCommand: CommandDefinition = {

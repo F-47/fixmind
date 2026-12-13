@@ -3,16 +3,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { assessLessonQuality, createLessons } from "../src/lessons/index.js";
 import {
   installStarterLessons,
   isStarterLesson,
   STARTER_TAG,
   starterLessonCount,
   starterLessonInputs,
-} from "../src/starter-lessons.js";
-import type { LessonStore } from "../src/storage.js";
-import { createLessonStore } from "../src/storage.js";
-import { assessLessonQuality } from "../src/validation.js";
+} from "../src/starter-lessons/index.js";
+import type { LessonStore } from "../src/storage/index.js";
+import { createLessonStore } from "../src/storage/index.js";
 
 function withStore(run: (store: LessonStore) => void): () => void {
   return () => {
@@ -70,12 +70,12 @@ test("starter lessons are tagged and due over the first day", () => {
 
 test("installing the starter pack is idempotent", () => {
   withStore((store) => {
-    const first = installStarterLessons(store);
+    const first = installStarterLessons(store, createLessons({ store, onChange: () => {} }));
     assert.equal(first.skipped, false);
     assert.equal(first.installed, starterLessonCount());
     assert.equal(store.list(Number.MAX_SAFE_INTEGER).length, starterLessonCount());
 
-    const second = installStarterLessons(store);
+    const second = installStarterLessons(store, createLessons({ store, onChange: () => {} }));
     assert.equal(second.skipped, true);
     assert.equal(second.installed, 0);
     assert.equal(store.list(Number.MAX_SAFE_INTEGER).length, starterLessonCount());
@@ -84,7 +84,7 @@ test("installing the starter pack is idempotent", () => {
 
 test("starter lessons are excluded from stats but stay reviewable", () => {
   withStore((store) => {
-    installStarterLessons(store);
+    installStarterLessons(store, createLessons({ store, onChange: () => {} }));
     assert.ok(store.conceptStats(isStarterLesson).length === 0);
     assert.ok(store.mistakeStats(isStarterLesson).length === 0);
     assert.ok(store.conceptStats().length > 0);

@@ -12,15 +12,22 @@ import {
   spinner,
   text,
 } from "@clack/prompts";
-import type { SupportedClient } from "./setup.js";
+import type { SupportedClient } from "./setup/index.js";
 import type { Lesson } from "./types.js";
 
 export const common = { input: stdin, output: stdout };
 
+export class PromptCancelledError extends Error {
+  constructor() {
+    super("Operation cancelled.");
+    this.name = "PromptCancelledError";
+  }
+}
+
 export function unwrap<T>(value: T): Exclude<T, symbol> {
   if (isCancel(value)) {
     cancel("Operation cancelled.");
-    process.exit(0);
+    throw new PromptCancelledError();
   }
   return value as Exclude<T, symbol>;
 }
