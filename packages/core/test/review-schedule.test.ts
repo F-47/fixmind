@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { validateLessonInput } from "../src/lessons/index.js";
 import { legacyIntervalDays, nextReviewSchedule } from "../src/review-schedule.js";
-import { createLessonStore } from "../src/storage.js";
-import { validateLessonInput } from "../src/validation.js";
+import { createLessonStore } from "../src/storage/index.js";
 
 function assertClose(actual: number, expected: number): void {
   assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${actual} to be close to ${expected}`);

@@ -227,7 +227,7 @@ fixmind delete 8d7571ed
 fixmind delete 8d7571ed --yes
 ```
 
-Asks for confirmation interactively. Outside a terminal, requires `--yes` (or `-y`) or it refuses to delete. Permanent - there's no undo beyond restoring from an export.
+Asks for confirmation interactively. Outside a terminal, requires `--yes` (or `-y`) or it refuses to delete. Permanent - there's no undo beyond restoring from an export. With sync on, the lesson is also deleted on your other devices at their next sync. A deletion made while sync is off is sent once you sign in.
 
 ### `fixmind supersede <oldId> <newId>`
 

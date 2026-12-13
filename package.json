@@ -16,7 +16,7 @@
     "test": "npm run test -w fixmind",
     "test:public-export": "node --test scripts/public-export.test.mjs",
     "export:public": "node scripts/export-public.mjs",
-    "lint": "biome check .",
+    "lint": "biome check . && node scripts/check-file-length.mjs",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "dev:dashboard": "concurrently -n api,ui -c blue,magenta \"npm:dev:dashboard:api\" \"npm:dev:dashboard:ui\"",
@@ -28,9 +28,9 @@
     "build:website": "npm run build -w @fixmind/website"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^22.15.0",
-    "concurrently": "^10.0.3",
+    "concurrently": "^10.1.0",
     "typescript": "^5.8.3"
   }
 }

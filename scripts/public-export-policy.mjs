@@ -7,6 +7,7 @@ const publicRootFiles = new Set([
   "CHANGELOG.md",
   "CODE_OF_CONDUCT.md",
   "CONTRIBUTING.md",
+  "GLOSSARY.md",
   "LICENSE",
   "OPEN_SOURCE_BOUNDARY.json",
   "package-lock.json",

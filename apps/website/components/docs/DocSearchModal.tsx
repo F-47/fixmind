@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import type { RefObject } from "react";
 import { cn } from "@/lib/cn";
-import { highlightText, type SearchResult } from "./docs-data";
+import { highlightText, type SearchResult } from "./docs-search";
 
 type DocSearchModalProps = {
   isOpen: boolean;

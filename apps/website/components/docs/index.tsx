@@ -4,7 +4,8 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DOCS, extractDocOutline, searchDocs } from "@/components/docs/docs-data";
+import { DOCS, extractDocOutline } from "@/components/docs/docs-data";
+import { searchDocs } from "@/components/docs/docs-search";
 import { cn } from "@/lib/cn";
 import { trackUmamiEvent } from "@/lib/umami";
 

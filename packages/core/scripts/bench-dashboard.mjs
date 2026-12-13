@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { startDashboard } from "../dist/src/dashboard.js";
-import { createLessonStore } from "../dist/src/storage.js";
-import { validateLessonInput } from "../dist/src/validation.js";
+import { validateLessonInput } from "../dist/src/lessons/index.js";
+import { createLessonStore } from "../dist/src/storage/index.js";
 
 const TOPICS = [
   "async timing",

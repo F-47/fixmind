@@ -1,4 +1,4 @@
-import { isStarterLesson } from "../starter-lessons.js";
+import { isStarterLesson } from "../starter-lessons/index.js";
 import type { CommandDefinition } from "./registry.js";
 
 export const statsCommand: CommandDefinition = {

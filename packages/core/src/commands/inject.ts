@@ -1,6 +1,6 @@
 import { numberOption } from "../cli-utils.js";
 import { formatSessionInjection, selectInjectionLessons } from "../session-injection.js";
-import { createLessonStore, initializeDataDirectory } from "../storage.js";
+import { createLessonStore, initializeDataDirectory } from "../storage/index.js";
 import type { CommandDefinition } from "./registry.js";
 
 export const injectCommand: CommandDefinition = {

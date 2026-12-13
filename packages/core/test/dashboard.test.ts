@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { startDashboard } from "../src/dashboard.js";
-import { createLessonStore } from "../src/storage.js";
-import { validateLessonInput } from "../src/validation.js";
+import { validateLessonInput } from "../src/lessons/index.js";
+import { createLessonStore } from "../src/storage/index.js";
 
 function saveHydrationLesson(
   store: ReturnType<typeof createLessonStore>,
@@ -486,4 +486,33 @@ test("dashboard opened at localhost accepts writes from its own origin", async (
     });
     assert.equal(status, 200);
   });
+});
+
+test("the dashboard starts and warns when the sync config is unreadable", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-dashboard-"));
+  const previousDataDir = process.env.FIXMIND_DATA_DIR;
+  process.env.FIXMIND_DATA_DIR = directory;
+  fs.writeFileSync(path.join(directory, "sync.json"), "{not json");
+  const store = createLessonStore(path.join(directory, "test.db"));
+  const originalError = console.error;
+  const warnings: string[] = [];
+  console.error = (message: string) => warnings.push(message);
+  try {
+    const dashboard = await startDashboard({ port: 0, open: false, store });
+    try {
+      const health = await fetch(`${dashboard.url}/api/health`);
+      assert.equal(health.status, 200);
+    } finally {
+      await dashboard.close();
+    }
+  } finally {
+    console.error = originalError;
+    store.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+    if (previousDataDir === undefined) delete process.env.FIXMIND_DATA_DIR;
+    else process.env.FIXMIND_DATA_DIR = previousDataDir;
+  }
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /auto-sync pull failed/);
+  assert.match(warnings[1], /auto-sync push skipped/);
 });
