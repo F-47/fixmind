@@ -40,8 +40,8 @@ function AuthSync() {
 
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       client.setQueryData(queryKeys.session, nextSession);
-      client.invalidateQueries({ queryKey: ["entitlement"] });
-      client.invalidateQueries({ queryKey: ["lesson-count"] });
+      client.invalidateQueries({ queryKey: queryKeys.entitlementAll });
+      client.invalidateQueries({ queryKey: queryKeys.lessonCountAll });
     });
 
     return () => {

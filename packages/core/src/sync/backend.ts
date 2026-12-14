@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import { createClient } from "@supabase/supabase-js";
-import { createOAuthFlow, openInBrowser } from "./oauth.js";
+import { openInBrowser } from "../browser.js";
+import { createOAuthFlow } from "./oauth.js";
 
 // Some networks resolve AAAA records that time out instead of failing fast,
 // which undici's fetch surfaces as an opaque "TypeError: fetch failed".
@@ -10,12 +11,25 @@ dns.setDefaultResultOrder("ipv4first");
 const OAUTH_CALLBACK_PORT = 51763;
 export const PRICING_URL = process.env.FIXMIND_PRICING_URL ?? "https://fixmind.dev/pricing";
 
+export const WRONG_PASSWORD_MESSAGE = "Sign in failed: wrong email or password.";
+
+export class InvalidCredentialsError extends Error {
+  constructor() {
+    super(WRONG_PASSWORD_MESSAGE);
+    this.name = "InvalidCredentialsError";
+  }
+}
+
 export interface SyncRow {
   lessonId: string;
   ciphertext: string;
   iv: string;
   updatedAt: string;
   deleted?: boolean;
+}
+
+export interface PulledSyncRow extends SyncRow {
+  syncedAt: string;
 }
 
 export interface Entitlement {
@@ -52,12 +66,36 @@ export interface SyncBackend {
     password: string,
   ): Promise<{ userId: string; refreshToken: string; accessToken: string }>;
   signInWithGithub(onAuthUrl?: (url: string) => void): Promise<OAuthSession>;
-  verifySession(session: SessionTokens): Promise<void>;
+  refreshSession(session: SessionTokens): Promise<SessionTokens>;
+  signOut(session: SessionTokens): Promise<void>;
   getEntitlement(session: SessionTokens): Promise<Entitlement | undefined>;
   getUserRecord(userId: string, session: SessionTokens): Promise<SyncUserRecord | undefined>;
   createUserRecord(userId: string, session: SessionTokens, record: SyncUserRecord): Promise<void>;
   upsertLessons(userId: string, session: SessionTokens, rows: SyncRow[]): Promise<void>;
-  fetchLessonsSince(userId: string, session: SessionTokens, since: string): Promise<SyncRow[]>;
+  fetchLessonsSince(
+    userId: string,
+    session: SessionTokens,
+    since: string,
+  ): Promise<PulledSyncRow[]>;
+}
+
+const EXPIRED_SESSION_CODES: ReadonlySet<string> = new Set([
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "session_not_found",
+  "session_expired",
+  "user_not_found",
+  "bad_jwt",
+]);
+
+export const SESSION_EXPIRED_MESSAGE =
+  "Your sync session has expired. Run `npx fixmind login` again.";
+
+export class SessionExpiredError extends Error {
+  constructor(readonly code: string) {
+    super(SESSION_EXPIRED_MESSAGE);
+    this.name = "SessionExpiredError";
+  }
 }
 
 class MemoryAuthStorage {
@@ -78,20 +116,28 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
     return createClient(url, anonKey);
   }
 
-  async function withSession(session: SessionTokens) {
+  async function startSession(session: SessionTokens) {
     const supabase = client();
-    const { error } = await supabase.auth.setSession({
+    const { data, error } = await supabase.auth.setSession({
       access_token: session.accessToken,
       refresh_token: session.refreshToken,
     });
+    if (error?.code && EXPIRED_SESSION_CODES.has(error.code)) {
+      throw new SessionExpiredError(error.code);
+    }
     if (error) throw new Error(`Sync auth error: ${error.message}`);
-    return supabase;
+    return { supabase, active: data.session };
+  }
+
+  async function withSession(session: SessionTokens) {
+    return (await startSession(session)).supabase;
   }
 
   return {
     async signIn(email, password) {
       const supabase = client();
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error?.code === "invalid_credentials") throw new InvalidCredentialsError();
       if (error || !data.session)
         throw new Error(`Sign in failed: ${error?.message ?? "no session"}`);
       return {
@@ -104,6 +150,9 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
     async signUp(email, password) {
       const supabase = client();
       const { data, error } = await supabase.auth.signUp({ email, password });
+      // With email confirmation on, Supabase hides existing accounts behind a user with no identities.
+      if (error?.code === "user_already_exists" || data.user?.identities?.length === 0)
+        throw new Error(WRONG_PASSWORD_MESSAGE);
       if (error) throw new Error(`Sign up failed: ${error.message}`);
       if (!data.session || !data.user) {
         throw new Error(
@@ -137,8 +186,13 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
         throw new Error(`GitHub sign in failed: ${error?.message ?? "no auth URL"}`);
 
       const flow = createOAuthFlow(OAUTH_CALLBACK_PORT, data.url);
-      onAuthUrl?.(data.url);
-      openInBrowser(data.url);
+      try {
+        onAuthUrl?.(data.url);
+        openInBrowser(data.url);
+      } catch (error) {
+        flow.cancel();
+        throw error;
+      }
 
       const code = await flow.codePromise;
       const { data: exchanged, error: exchangeError } =
@@ -154,8 +208,16 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
       };
     },
 
-    async verifySession(session) {
-      await withSession(session);
+    async signOut(session) {
+      const { supabase } = await startSession(session);
+      const { error } = await supabase.auth.signOut();
+      if (error) throw new Error(`Sign out failed: ${error.message}`);
+    },
+
+    async refreshSession(session) {
+      const { active } = await startSession(session);
+      if (!active) throw new SessionExpiredError("no_session");
+      return { accessToken: active.access_token, refreshToken: active.refresh_token };
     },
 
     async getEntitlement(session) {
@@ -225,10 +287,10 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
       const supabase = await withSession(session);
       const { data, error } = await supabase
         .from("lessons_sync")
-        .select("lesson_id, ciphertext, iv, updated_at, deleted")
+        .select("lesson_id, ciphertext, iv, updated_at, deleted, synced_at")
         .eq("user_id", userId)
-        .gt("updated_at", since)
-        .order("updated_at", { ascending: true });
+        .gt("synced_at", since)
+        .order("synced_at", { ascending: true });
       if (error) throw new Error(`Pull failed: ${error.message}`);
       return (data ?? []).map((row) => ({
         lessonId: row.lesson_id as string,
@@ -236,6 +298,7 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
         iv: row.iv as string,
         updatedAt: row.updated_at as string,
         deleted: row.deleted === true,
+        syncedAt: row.synced_at as string,
       }));
     },
   };

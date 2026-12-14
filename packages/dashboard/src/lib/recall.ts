@@ -67,7 +67,7 @@ function significantWords(text: string): string[] {
 export interface RecallCoverage {
   /** Fraction (0-1) of the reference's significant words also present in the answer. */
   ratio: number;
-  /** A handful of reference words the answer didn't mention. */
+  /** Reference words the answer didn't mention. */
   missingTerms: string[];
   /** Whether `reference` had enough vocabulary to make `ratio` meaningful. */
   hasSignal: boolean;

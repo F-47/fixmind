@@ -5,14 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import {
+  HOME_SECTION_IDS,
+  scrollToElement,
+  scrollToTopSmoothly,
+  useLocationHash,
+} from "@/lib/scroll";
 import { useSessionQuery } from "@/services/queries";
 import { Logo } from "./Logo";
 
-const SECTION_IDS = ["loop", "memory", "features", "tokens", "how"];
-
 function sectionFromHash(hash: string): string | null {
   const value = hash.replace(/^#/, "");
-  return SECTION_IDS.includes(value) ? value : null;
+  return (HOME_SECTION_IDS as readonly string[]).includes(value) ? value : null;
 }
 
 function useActiveSection(enabled: boolean, hash: string): string | null {
@@ -27,7 +31,7 @@ function useActiveSection(enabled: boolean, hash: string): string | null {
       setActive(null);
       return;
     }
-    const sections = SECTION_IDS.map((id) => document.getElementById(id)).filter(
+    const sections = HOME_SECTION_IDS.map((id) => document.getElementById(id)).filter(
       (el): el is HTMLElement => el !== null,
     );
     if (sections.length === 0) return;
@@ -41,7 +45,7 @@ function useActiveSection(enabled: boolean, hash: string): string | null {
         }
 
         if (visible.size === 0) return;
-        const ordered = SECTION_IDS.filter((id) => visible.has(id));
+        const ordered = HOME_SECTION_IDS.filter((id) => visible.has(id));
         setActive(ordered.at(-1) ?? null);
       },
       {
@@ -89,12 +93,7 @@ function NavLink({
     }
 
     event.preventDefault();
-    const offset = 72;
-    const top = target.getBoundingClientRect().top + window.scrollY - offset;
-    window.scrollTo({
-      top: Math.max(0, top),
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
+    scrollToElement(target);
     onClick?.();
   }
 
@@ -157,20 +156,10 @@ const SECONDARY_LINKS = [
 
 export function Nav() {
   const pathname = usePathname() ?? "/";
-  const [hash, setHash] = useState(() =>
-    typeof window === "undefined" ? "" : window.location.hash,
-  );
+  const hash = useLocationHash();
   const active = useActiveSection(pathname === "/", hash);
   const [menuOpen, setMenuOpen] = useState(false);
   const { data: session } = useSessionQuery();
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: route changes can replace the hash without a hashchange event
-  useEffect(() => {
-    const onHashChange = () => setHash(window.location.hash);
-    onHashChange();
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, [pathname]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: navigation must close the mobile menu
   useEffect(() => {
@@ -206,12 +195,7 @@ export function Nav() {
             onClick={(event) => {
               if (pathname !== "/") return;
               event.preventDefault();
-              window.scrollTo({
-                top: 0,
-                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                  ? "auto"
-                  : "smooth",
-              });
+              scrollToTopSmoothly();
             }}
             className="flex items-center gap-2 font-mono text-sm font-medium text-ink"
           >
@@ -299,7 +283,6 @@ export function Nav() {
           </div>
         </div>
 
-        {/* Mobile dropdown */}
         {menuOpen && (
           <nav
             id="mobile-menu"

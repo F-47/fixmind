@@ -1,4 +1,4 @@
-export function normalizeOption(value: string): string {
+export function normalizeText(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
@@ -15,7 +15,7 @@ export function overlapCount(left: Set<string>, right: Set<string>): number {
 
 export function significantWords(value: string): Set<string> {
   return new Set(
-    normalizeOption(value)
+    normalizeText(value)
       .split(" ")
       .filter((term) => term.length > 3),
   );

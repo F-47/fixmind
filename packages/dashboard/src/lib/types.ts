@@ -105,6 +105,20 @@ export interface SyncMeta {
   lastPulledAt?: string;
   lastSuccessfulSyncAt?: string;
   lastSyncError?: string;
+  checkError?: string;
   pendingPushCount: number;
-  conflictCount: number;
+  health: SyncHealth;
+}
+
+export type SyncHealthState =
+  | "local_only"
+  | "needs_reauth"
+  | "unavailable"
+  | "unsynced_changes"
+  | "up_to_date";
+
+export interface SyncHealth {
+  state: SyncHealthState;
+  reason?: string;
+  nextAction: string;
 }

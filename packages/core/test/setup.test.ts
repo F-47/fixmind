@@ -108,29 +108,25 @@ test("reports unavailable CLI clients instead of crashing when the binary is mis
   assert.match(results[0].detail, /not available on PATH/);
 });
 
-test("injects instructions into Claude, Codex, and Cursor files", () => {
+test("injects user-scope instructions where Claude and Codex read them, and skips Cursor", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-instructions-"));
   try {
     const results = configureInstructions({
       clients: ["claude", "codex", "cursor"],
       homeDirectory: home,
     });
-    assert.equal(results.length, 3);
-    assert.equal(
-      results.every((r) => r.status === "written"),
-      true,
+    assert.deepEqual(
+      results.map((r) => r.status),
+      ["written", "written", "not_supported"],
     );
 
     const claudeMd = fs.readFileSync(path.join(home, ".claude", "CLAUDE.md"), "utf8");
     assert.ok(claudeMd.includes("fixmind:instructions:start"));
     assert.ok(claudeMd.includes("save_lesson"));
 
-    const agentsMd = fs.readFileSync(path.join(home, "AGENTS.md"), "utf8");
+    const agentsMd = fs.readFileSync(path.join(home, ".codex", "AGENTS.md"), "utf8");
     assert.ok(agentsMd.includes("fixmind:instructions:start"));
-
-    const cursorMdc = fs.readFileSync(path.join(home, ".cursor", "rules", "fixmind.mdc"), "utf8");
-    assert.ok(cursorMdc.includes("alwaysApply: true"));
-    assert.ok(cursorMdc.includes("save_lesson"));
+    assert.equal(fs.existsSync(path.join(home, ".cursor", "rules", "fixmind.mdc")), false);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -305,10 +301,13 @@ test("refuses to rewrite JSON config files containing comments", () => {
     "utf8",
   );
   try {
-    assert.throws(
-      () => configureClients({ clients: ["opencode"], homeDirectory: home, platform: "linux" }),
-      /JSON comments/,
-    );
+    const [result] = configureClients({
+      clients: ["opencode"],
+      homeDirectory: home,
+      platform: "linux",
+    });
+    assert.equal(result.status, "failed");
+    assert.match(result.detail, /JSON comments/);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -364,10 +363,9 @@ test("refuses to overwrite malformed Cursor JSON", () => {
   fs.mkdirSync(cursorDirectory, { recursive: true });
   fs.writeFileSync(path.join(cursorDirectory, "mcp.json"), "{ invalid", "utf8");
   try {
-    assert.throws(
-      () => configureClients({ clients: ["cursor"], homeDirectory: home }),
-      /contains invalid JSON/,
-    );
+    const [result] = configureClients({ clients: ["cursor"], homeDirectory: home });
+    assert.equal(result.status, "failed");
+    assert.match(result.detail, /contains invalid JSON/);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

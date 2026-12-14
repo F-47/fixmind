@@ -25,8 +25,12 @@ export function generateSalt(): string {
   return [SALT_PREFIX, N, r, p, randomBytes(SALT_BYTES).toString("base64")].join("$");
 }
 
+export function isLegacySalt(value: string): boolean {
+  return !value.startsWith(`${SALT_PREFIX}$`);
+}
+
 function parseSalt(value: string): { salt: Buffer; params: ScryptParams } {
-  if (!value.startsWith(`${SALT_PREFIX}$`)) {
+  if (isLegacySalt(value)) {
     return { salt: Buffer.from(value, "base64"), params: LEGACY_SCRYPT };
   }
   const parts = value.split("$");

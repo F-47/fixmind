@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SOURCE_LIMIT = 400;
 const TEST_LIMIT = 600;
@@ -10,12 +12,16 @@ const TEST_FILE = /(^|\/)test\/|\.test\./;
 const baselinePath = new URL("./file-length-baseline.json", import.meta.url);
 const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
 
-const trackedFiles = execFileSync("git", ["ls-files"], { encoding: "utf8" })
+const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
+const trackedFiles = execFileSync("git", ["ls-files"], { cwd: repositoryRoot, encoding: "utf8" })
   .split("\n")
-  .filter((file) => CODE_FILE.test(file) && !IGNORED.test(file) && fs.existsSync(file));
+  .filter(
+    (file) =>
+      CODE_FILE.test(file) && !IGNORED.test(file) && fs.existsSync(path.join(repositoryRoot, file)),
+  );
 
 function lineCount(file) {
-  return fs.readFileSync(file, "utf8").split("\n").length - 1;
+  return fs.readFileSync(path.join(repositoryRoot, file), "utf8").split("\n").length - 1;
 }
 
 const failures = [];

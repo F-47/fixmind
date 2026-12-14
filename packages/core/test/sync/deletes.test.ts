@@ -229,3 +229,45 @@ test("the next pull starts after the latest change, whatever the timestamp forma
     assert.equal(Date.parse(nextPullStart), Date.parse(latestChange));
   });
 });
+
+test("a deletion the sync server made up without the passphrase key is ignored", async () => {
+  await withTwoDevices(async ({ backend, b, lessonId }) => {
+    b.use();
+    const rows = [...backend.lessons.values()][0];
+    assert.ok(rows);
+    const forgedAt = new Date(Date.now() + 60_000).toISOString();
+    rows.set(lessonId, {
+      lessonId,
+      ciphertext: "forged",
+      iv: "forged",
+      updatedAt: forgedAt,
+      deleted: true,
+      syncedAt: forgedAt,
+    });
+
+    const result = await b.engine.pull();
+
+    assert.ok(b.store.get(lessonId));
+    assert.equal(result.skipped, 1);
+  });
+});
+
+test("an edit pushed late from another device is still pulled", async () => {
+  await withTwoDevices(async ({ a, b, lessonId }) => {
+    a.use();
+    a.store.update(lessonId, { title: "Edited offline" });
+    await later();
+
+    b.use();
+    b.store.save(lessonInput({ title: "Newer lesson from B" }));
+    await b.engine.push();
+    await b.engine.pull();
+
+    a.use();
+    await a.engine.push();
+
+    b.use();
+    await b.engine.pull();
+    assert.equal(b.store.get(lessonId)?.title, "Edited offline");
+  });
+});

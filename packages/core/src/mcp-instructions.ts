@@ -149,9 +149,9 @@ the symptom, this was probably not a learning-worthy fix - do not save it.
 For codeExample, badCodeExample, and goodCodeExample: keep them minimal and
 standalone (ideally under 15 lines, generic names, no project imports), and write multi-line snippets
 with real line breaks and normal indentation, the same way you'd write the code
-in a file. Do not flatten the snippet onto one line using the two characters
-"" + "n" as a stand-in for a newline - the dashboard renders these fields
-verbatim, so literal "\n" text shows up as "\n" instead of a line break.
+in a file. Do not flatten the snippet onto one line using a backslash followed
+by the letter n ("\\n") as a stand-in for a newline - the dashboard renders these
+fields verbatim, so that text shows up as "\\n" instead of a line break.
 
 SUPERSEDING A PREVIOUS LESSON:
 If you previously called save_lesson for a fix that turned out NOT to

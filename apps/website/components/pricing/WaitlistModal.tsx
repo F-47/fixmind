@@ -1,17 +1,18 @@
 "use client";
 
 import { Check, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Web3FormsCaptcha } from "@/components/shared/Web3FormsCaptcha";
+import { submitWeb3Form } from "@/lib/web3forms";
 
 const ACCESS_KEY = "cef832b8-cd5d-4546-958a-0cbf46a57fdd";
-const FRAME_NAME = "waitlist-form-frame";
 
 export function WaitlistModal({ plan, onClose }: { plan: string; onClose: () => void }) {
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [captchaVerified, setCaptchaVerified] = useState(false);
-  const submittedRef = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -75,21 +76,20 @@ export function WaitlistModal({ plan, onClose }: { plan: string; onClose: () => 
             </p>
             <form
               className="mt-5 space-y-3"
-              action="https://api.web3forms.com/submit"
-              method="POST"
-              target={FRAME_NAME}
-              onSubmit={() => {
-                submittedRef.current = true;
+              onSubmit={async (event: React.FormEvent<HTMLFormElement>) => {
+                event.preventDefault();
+                setSending(true);
+                setSendError("");
+                try {
+                  await submitWeb3Form(event.currentTarget);
+                  setSent(true);
+                } catch (error) {
+                  setSendError(error instanceof Error ? error.message : String(error));
+                } finally {
+                  setSending(false);
+                }
               }}
             >
-              <iframe
-                name={FRAME_NAME}
-                className="hidden"
-                title="Waitlist submission"
-                onLoad={() => {
-                  if (submittedRef.current) setSent(true);
-                }}
-              />
               <input type="hidden" name="access_key" value={ACCESS_KEY} />
               <input
                 type="hidden"
@@ -110,9 +110,14 @@ export function WaitlistModal({ plan, onClose }: { plan: string; onClose: () => 
                 />
               </label>
               <Web3FormsCaptcha onStatusChange={setCaptchaVerified} />
+              {sendError && (
+                <p role="alert" className="text-sm text-bad">
+                  {sendError}
+                </p>
+              )}
               <button
                 type="submit"
-                disabled={!captchaVerified}
+                disabled={!captchaVerified || sending}
                 className="inline-flex w-full items-center justify-center rounded-lg border border-line bg-bg/40 px-4 py-3 text-sm font-medium text-ink transition-colors enabled:hover:border-accent/60 enabled:hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Join waitlist

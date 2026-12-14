@@ -1,4 +1,4 @@
-import type { LessonStore } from "../storage/index.js";
+import type { SyncedLessonStore } from "../storage/index.js";
 import type { SyncBackend } from "./backend.js";
 import { readSyncConfig } from "./config.js";
 import { createSyncEngine, type SyncEngine } from "./engine.js";
@@ -9,7 +9,7 @@ const AUTO_PUSH_DEBOUNCE_MS = 2_000;
 class SyncCheckError extends Error {}
 
 async function readyEngine(
-  store: LessonStore,
+  store: SyncedLessonStore,
   backend?: SyncBackend,
 ): Promise<SyncEngine | undefined> {
   const config = readSyncConfig();
@@ -30,7 +30,10 @@ function autoSyncWarning(action: "push" | "pull", error: unknown): string {
     : `fixmind: auto-sync pull failed (run \`npx fixmind sync pull\` manually): ${message}`;
 }
 
-export async function autoPushAfterSave(store: LessonStore, backend?: SyncBackend): Promise<void> {
+export async function autoPushAfterSave(
+  store: SyncedLessonStore,
+  backend?: SyncBackend,
+): Promise<void> {
   try {
     await withTimeout(readyEngine(store, backend).then((engine) => engine?.push()));
   } catch (error) {
@@ -38,7 +41,10 @@ export async function autoPushAfterSave(store: LessonStore, backend?: SyncBacken
   }
 }
 
-export async function autoPullOnStart(store: LessonStore, backend?: SyncBackend): Promise<void> {
+export async function autoPullOnStart(
+  store: SyncedLessonStore,
+  backend?: SyncBackend,
+): Promise<void> {
   try {
     await withTimeout(readyEngine(store, backend).then((engine) => engine?.pull()));
   } catch (error) {
@@ -66,7 +72,7 @@ let autoPushChain: Promise<void> = Promise.resolve();
 let scheduledFlush: Promise<void> = Promise.resolve();
 
 export function scheduleAutoPush(
-  store: LessonStore,
+  store: SyncedLessonStore,
   options: { backend?: SyncBackend; debounceMs?: number } = {},
 ): AutoPushHandle {
   if (!isEntitledInSyncConfig()) return { flushed: Promise.resolve() };

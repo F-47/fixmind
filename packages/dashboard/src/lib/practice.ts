@@ -1,8 +1,9 @@
-import { type ScoredDistractor, scoreDistractorCandidates } from "./practice-distractors";
-import { normalizeOption, overlapCount, significantWords } from "./practice-text";
+import { scoreDistractorCandidates } from "./practice-distractors";
+import { normalizeText, overlapCount, significantWords } from "./practice-text";
 import type { DashboardData, DashboardLesson, PracticeMode, ReviewQuestion } from "./types";
 
 const MIN_DISTRACTOR_SCORE = 35;
+const MAX_OPTIONS = 4;
 
 export interface PracticeCard {
   lesson: DashboardLesson;
@@ -10,28 +11,7 @@ export interface PracticeCard {
   options: string[];
   mode: Exclude<PracticeMode, "mixed">;
   prompt: string;
-  mcqDebug?: {
-    generatedAt: string;
-    acceptedCandidates: McqCandidateDebug[];
-    rejectedCandidates: McqCandidateDebug[];
-    fallbackReasons: McqFallbackReason[];
-    distractors: McqDistractorDebug[];
-  };
 }
-
-interface McqDistractorDebug {
-  answer: string;
-  score: number;
-  reasons: string[];
-}
-
-interface McqCandidateDebug extends McqDistractorDebug {}
-
-type McqFallbackReason =
-  | "no_correct_answer"
-  | "not_enough_candidates"
-  | "below_adaptive_floor"
-  | "below_relative_cutoff";
 
 export function getPracticeLessons(data: DashboardData): DashboardLesson[] {
   return [...data.due].sort(byDueDate);
@@ -62,7 +42,6 @@ export function buildPracticeCard(
     options: finalMode === "mcq" ? options : [],
     mode: finalMode,
     prompt: buildPracticePrompt(lesson, finalMode),
-    mcqDebug: mcq ?? undefined,
   };
 }
 
@@ -70,83 +49,25 @@ export function buildMultipleChoiceOptions(
   correctAnswer: string,
   lesson: DashboardLesson,
   lessons: DashboardLesson[],
-  maxOptions = 4,
-): {
-  options: string[];
-  distractors: McqDistractorDebug[];
-  generatedAt: string;
-  acceptedCandidates: McqCandidateDebug[];
-  rejectedCandidates: McqCandidateDebug[];
-  fallbackReasons: McqFallbackReason[];
-} {
-  const correct = normalizeOption(correctAnswer);
-  const generatedAt = new Date().toISOString();
-  if (!correct) {
-    return {
-      options: [],
-      distractors: [],
-      generatedAt,
-      acceptedCandidates: [],
-      rejectedCandidates: [],
-      fallbackReasons: ["no_correct_answer"],
-    };
-  }
+): { options: string[] } {
+  if (!normalizeText(correctAnswer)) return { options: [] };
 
   const scoredCandidates = scoreDistractorCandidates(correctAnswer, lesson, lessons);
   const adaptiveFloor = getAdaptiveDistractorFloor(lessons.length);
   const bestScore = scoredCandidates[0]?.score ?? 0;
-  const acceptedCandidates = scoredCandidates.filter((candidate) => {
-    const passesFloor = candidate.score >= adaptiveFloor;
-    const passesRelative = bestScore === 0 || candidate.score >= bestScore * 0.7;
-    return passesFloor && passesRelative;
-  });
-  const rejectedCandidates = scoredCandidates.filter(
-    (candidate) => !acceptedCandidates.includes(candidate),
-  );
-  const distractors = acceptedCandidates.slice(0, Math.max(0, maxOptions - 1));
-  const fallbackReasons =
-    distractors.length < 2
-      ? buildFallbackReasons(scoredCandidates, acceptedCandidates, adaptiveFloor, bestScore)
-      : [];
+  const distractors = scoredCandidates
+    .filter(
+      (candidate) =>
+        candidate.score >= adaptiveFloor && (bestScore === 0 || candidate.score >= bestScore * 0.7),
+    )
+    .slice(0, MAX_OPTIONS - 1);
+  if (distractors.length < 2) return { options: [] };
 
-  if (distractors.length < 2) {
-    return {
-      options: [],
-      distractors: [],
-      generatedAt,
-      acceptedCandidates: acceptedCandidates.map(({ answer, score, reasons }) => ({
-        answer,
-        score,
-        reasons,
-      })),
-      rejectedCandidates: rejectedCandidates.map(({ answer, score, reasons }) => ({
-        answer,
-        score,
-        reasons,
-      })),
-      fallbackReasons,
-    };
-  }
-
-  const options = stableShuffle(
-    [correctAnswer.trim(), ...distractors.map((candidate) => candidate.answer)],
-    `${lesson.id}:${correctAnswer}`,
-  );
   return {
-    options,
-    distractors: distractors.map(({ answer, score, reasons }) => ({ answer, score, reasons })),
-    generatedAt,
-    acceptedCandidates: acceptedCandidates.map(({ answer, score, reasons }) => ({
-      answer,
-      score,
-      reasons,
-    })),
-    rejectedCandidates: rejectedCandidates.map(({ answer, score, reasons }) => ({
-      answer,
-      score,
-      reasons,
-    })),
-    fallbackReasons,
+    options: stableShuffle(
+      [correctAnswer.trim(), ...distractors.map((candidate) => candidate.answer)],
+      `${lesson.id}:${correctAnswer}`,
+    ),
   };
 }
 
@@ -154,8 +75,8 @@ export function scorePracticeResult(
   selectedAnswer: string,
   correctAnswer: string,
 ): "understood" | "partial" | "copied_blindly" {
-  const normalizedSelected = normalizeOption(selectedAnswer);
-  const normalizedCorrect = normalizeOption(correctAnswer);
+  const normalizedSelected = normalizeText(selectedAnswer);
+  const normalizedCorrect = normalizeText(correctAnswer);
   if (!normalizedSelected) return "copied_blindly";
   if (normalizedSelected === normalizedCorrect) return "understood";
   if (overlapCount(significantWords(normalizedSelected), significantWords(normalizedCorrect)) >= 2)
@@ -163,7 +84,7 @@ export function scorePracticeResult(
   return "copied_blindly";
 }
 
-function byDueDate(a: DashboardLesson, b: DashboardLesson): number {
+export function byDueDate(a: DashboardLesson, b: DashboardLesson): number {
   return (
     Date.parse(a.nextReviewAt) - Date.parse(b.nextReviewAt) ||
     b.reviewCount - a.reviewCount ||
@@ -178,30 +99,6 @@ function buildPracticePrompt(
   const focus = lesson.mistakePattern?.trim() || lesson.displayPattern || "this lesson";
   if (mode === "mcq") return "Which answer best matches the fix?";
   return `What caused the bug in ${focus}?`;
-}
-
-function buildFallbackReasons(
-  scoredCandidates: ScoredDistractor[],
-  acceptedCandidates: ScoredDistractor[],
-  adaptiveFloor: number,
-  bestScore: number,
-): McqFallbackReason[] {
-  if (scoredCandidates.length === 0) return ["not_enough_candidates"];
-
-  const reasons: McqFallbackReason[] = [];
-  const relativeCutoff = bestScore > 0 ? bestScore * 0.7 : 0;
-
-  if (scoredCandidates.some((candidate) => candidate.score < adaptiveFloor)) {
-    reasons.push("below_adaptive_floor");
-  }
-
-  if (bestScore > 0 && scoredCandidates.some((candidate) => candidate.score < relativeCutoff)) {
-    reasons.push("below_relative_cutoff");
-  }
-
-  if (acceptedCandidates.length < 2) reasons.push("not_enough_candidates");
-
-  return [...new Set(reasons)];
 }
 
 function getAdaptiveDistractorFloor(lessonCount: number): number {

@@ -1,6 +1,6 @@
-import type { LessonStore } from "../storage/index.js";
+import type { SyncedLessonStore } from "../storage/index.js";
 
-export type PushLessons = (store: LessonStore) => Promise<void>;
+export type PushLessons = (store: SyncedLessonStore) => Promise<void>;
 
 export interface PushOnFlush {
   onChange: () => void;
@@ -12,7 +12,7 @@ const pushNow: PushLessons = async (store) => {
   await autoPushAfterSave(store);
 };
 
-export function pushOnFlush(store: LessonStore, push: PushLessons = pushNow): PushOnFlush {
+export function pushOnFlush(store: SyncedLessonStore, push: PushLessons = pushNow): PushOnFlush {
   let changed = false;
   return {
     onChange: () => {
@@ -26,7 +26,7 @@ export function pushOnFlush(store: LessonStore, push: PushLessons = pushNow): Pu
   };
 }
 
-export function pushInBackground(store: LessonStore): () => void {
+export function pushInBackground(store: SyncedLessonStore): () => void {
   return () => {
     import("../sync/index.js")
       .then(({ scheduleAutoPush }) => scheduleAutoPush(store))

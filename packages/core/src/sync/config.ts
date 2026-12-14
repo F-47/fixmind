@@ -52,6 +52,14 @@ function updateSyncConfig(mutator: (config: SyncConfig) => SyncConfig): SyncConf
   return next;
 }
 
+export function clearSyncConfig(): void {
+  fs.rmSync(syncConfigPath(), { force: true });
+}
+
+export function patchSyncConfig(patch: Partial<SyncConfig>): void {
+  updateSyncConfig((config) => ({ ...config, ...patch }));
+}
+
 export function markSyncSuccess(extra: Partial<SyncConfig> = {}): void {
   updateSyncConfig((config) => ({
     ...config,

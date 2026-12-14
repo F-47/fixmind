@@ -25,6 +25,7 @@ const privateRootFiles = new Set([
   "PHASE-9-RELEASE-CHECKLIST.md",
   "PLAN-Destkop-App.md",
   "PLAN.md",
+  "THREAT-MODEL.md",
 ]);
 
 const privateDocs = new Set([

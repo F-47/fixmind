@@ -1,3 +1,4 @@
+import { normalizeText } from "./practice-text";
 import type { DashboardLesson } from "./types";
 
 export interface ProactiveMemoryMatch {
@@ -108,7 +109,12 @@ function scoreMemoryMatch(
     "concepts",
     matchedFields,
   );
-  score += scoreSharedTags(currentLesson, candidateLesson, matchedFields);
+  score += scoreSharedValues(
+    currentLesson.tags.map((tag) => tag.name),
+    candidateLesson.tags.map((tag) => tag.name),
+    "tags",
+    matchedFields,
+  );
   if (currentLesson.tool === candidateLesson.tool) {
     score += FIELD_WEIGHTS.tool;
     matchedFields.add("tool");
@@ -136,7 +142,7 @@ function scoreExactMatch(
   matchedFields: Set<string>,
 ): number {
   if (!currentValue || !candidateValue) return 0;
-  if (normalize(currentValue) !== normalize(candidateValue)) return 0;
+  if (normalizeText(currentValue) !== normalizeText(candidateValue)) return 0;
   matchedFields.add(field);
   return FIELD_WEIGHTS[field];
 }
@@ -151,19 +157,6 @@ function scoreSharedValues(
   if (shared.length === 0) return 0;
   matchedFields.add(field);
   return Math.min(shared.length * FIELD_WEIGHTS[field], FIELD_WEIGHTS[field] * 2);
-}
-
-function scoreSharedTags(
-  currentLesson: DashboardLesson,
-  candidateLesson: DashboardLesson,
-  matchedFields: Set<string>,
-): number {
-  const currentTags = currentLesson.tags.map((tag) => tag.name);
-  const candidateTags = candidateLesson.tags.map((tag) => tag.name);
-  const shared = sharedItems(currentTags, candidateTags);
-  if (shared.length === 0) return 0;
-  matchedFields.add("tags");
-  return Math.min(shared.length * FIELD_WEIGHTS.tags, FIELD_WEIGHTS.tags * 2);
 }
 
 function scoreSharedTerms(
@@ -212,24 +205,17 @@ function lessonTokens(lesson: DashboardLesson): string[] {
 }
 
 function tokenize(text: string): string[] {
-  return normalize(text)
+  return normalizeText(text)
     .split(" ")
     .map((term) => term.trim())
     .filter((term) => term.length > 2 && !STOP_WORDS.has(term));
 }
 
-function normalize(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
 function sharedItems(left: string[], right: string[]): string[] {
-  const rightSet = new Set(right.map(normalize).filter(Boolean));
+  const rightSet = new Set(right.map(normalizeText).filter(Boolean));
   const shared: string[] = [];
   for (const item of left) {
-    const normalized = normalize(item);
+    const normalized = normalizeText(item);
     if (!normalized || !rightSet.has(normalized)) continue;
     if (!shared.includes(item)) shared.push(item);
   }

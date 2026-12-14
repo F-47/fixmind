@@ -1,4 +1,4 @@
-import type { LessonStore } from "./storage/index.js";
+import { type LessonReader, lessonRank } from "./storage/index.js";
 import type { Lesson, Tag } from "./types.js";
 
 export interface MemoryOptions {
@@ -69,11 +69,11 @@ const FIELD_WEIGHTS = {
   tags: 2,
 } as const;
 
-export function getMemoryLessons(store: LessonStore, options: MemoryOptions = {}): Lesson[] {
+export function getMemoryLessons(store: LessonReader, options: MemoryOptions = {}): Lesson[] {
   return getMemoryResults(store, options).map(({ lesson }) => lesson);
 }
 
-export function getMemoryResults(store: LessonStore, options: MemoryOptions = {}): MemoryResult[] {
+export function getMemoryResults(store: LessonReader, options: MemoryOptions = {}): MemoryResult[] {
   const limit = Math.max(1, options.limit ?? 5);
   const query = normalizeQuery(options.query ?? "");
   const terms = tokenize(query);
@@ -85,7 +85,7 @@ export function getMemoryResults(store: LessonStore, options: MemoryOptions = {}
   const scored = store
     .textCandidates(terms)
     .map((lesson) => scoreLesson(lesson, terms, query))
-    .filter(({ score, match }) => score > 0 || match.matchedFields.length > 0);
+    .filter(({ score }) => score > 0);
 
   scored.sort(
     (a, b) =>
@@ -96,12 +96,6 @@ export function getMemoryResults(store: LessonStore, options: MemoryOptions = {}
   );
 
   return scored.slice(0, limit).map(({ lesson, match }) => ({ lesson, match }));
-}
-
-export function formatMemoryLessons(lessons: Lesson[]): string {
-  return formatMemoryResults(
-    lessons.map((lesson) => ({ lesson, match: emptyMemoryMatch(lesson) })),
-  );
 }
 
 export function formatMemoryResults(results: MemoryResult[]): string {
@@ -193,8 +187,7 @@ function scoreLesson(lesson: Lesson, terms: string[], query: string): ScoredLess
       }
     }
   }
-  const normalizedQuery = query;
-  const exactField = haystacks.find((field) => field.text.toLowerCase().includes(normalizedQuery));
+  const exactField = haystacks.find((field) => field.text.toLowerCase().includes(query));
   if (exactField) {
     score += exactField.weight * 2;
     specificity += exactField.specific;
@@ -213,7 +206,7 @@ function scoreLesson(lesson: Lesson, terms: string[], query: string): ScoredLess
       score,
       matchedFields: [...matchedFields],
       matchedTerms: [...matchedTerms],
-      summary: summarizeMatch(lesson, [...matchedFields], [...matchedTerms], query),
+      summary: summarizeMatch([...matchedFields], [...matchedTerms], query),
     },
   };
 }
@@ -233,7 +226,6 @@ function normalizeQuery(query: string): string {
 }
 
 function summarizeMatch(
-  _lesson: Lesson,
   matchedFields: MemoryMatchField[],
   matchedTerms: string[],
   query: string,
@@ -249,7 +241,7 @@ function summarizeMatch(
 }
 
 function emptyMemoryMatch(lesson: Lesson): MemoryMatchDetail {
-  const fallbackScore = lesson.reviewCount * 10 + Date.parse(lesson.updatedAt) / 1_000_000_000;
+  const fallbackScore = lessonRank(lesson);
   return {
     score: fallbackScore,
     matchedFields: [],

@@ -25,7 +25,7 @@ test("status reports pending local changes before the first push", async () => {
 
     const status = await engine.status();
     assert.equal(status.pendingPushCount, 1);
-    assert.equal(status.conflictCount, 0);
+    assert.equal(status.health.state, "unsynced_changes");
     assert.equal(status.lastSuccessfulSyncAt, undefined);
   })();
 });

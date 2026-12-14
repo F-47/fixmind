@@ -7,6 +7,12 @@ const UNDERSTANDING = new Set<Understanding>([
   "unknown",
 ]);
 
+function isWebUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const { protocol } = new URL(value);
+  return protocol === "http:" || protocol === "https:";
+}
+
 export const MAX_TEACHING_FIELD_LENGTH = {
   context: 1500,
   conceptExplanation: 5000,
@@ -76,10 +82,11 @@ function parseTags(value: unknown): Tag[] {
       if (typeof tag.name !== "string" || tag.name.trim() === "") {
         throw new Error(`Invalid lesson: tags[${index}].name is required.`);
       }
-      return {
-        name: tag.name.trim(),
-        ...(typeof tag.url === "string" && tag.url.trim() ? { url: tag.url.trim() } : {}),
-      };
+      const url = typeof tag.url === "string" ? tag.url.trim() : "";
+      if (url && !isWebUrl(url)) {
+        throw new Error(`Invalid lesson: tags[${index}].url must be an http or https link.`);
+      }
+      return { name: tag.name.trim(), ...(url ? { url } : {}) };
     }
     throw new Error(`Invalid lesson: tags[${index}] must be a string or { name, url? } object.`);
   });
@@ -173,7 +180,7 @@ export function validateLessonInput(value: unknown): LessonInput {
   };
 }
 
-function parseUnderstanding(value: unknown): Understanding {
+export function parseUnderstanding(value: unknown): Understanding {
   if (typeof value !== "string" || !UNDERSTANDING.has(value as Understanding)) {
     throw new Error(
       "Invalid lesson: understanding must be understood, partial, copied_blindly, or unknown.",

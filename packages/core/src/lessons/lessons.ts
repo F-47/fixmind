@@ -1,4 +1,7 @@
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader, LocalLessonWriter } from "../storage/index.js";
+
+type LocalLessonStore = LessonReader & LocalLessonWriter;
+
 import type { Lesson, LessonInput, ReviewQuestion, Understanding } from "../types.js";
 import { assessLessonQuality, type LessonQualityResult } from "./quality.js";
 import { validateLessonEdit, validateLessonInput } from "./validation.js";
@@ -22,7 +25,7 @@ export interface Lessons {
 }
 
 export interface LessonsOptions {
-  store: LessonStore;
+  store: LocalLessonStore;
   onChange: () => void;
 }
 
@@ -90,7 +93,7 @@ export function createLessons({ store, onChange }: LessonsOptions): Lessons {
   };
 }
 
-function requireLesson(store: LessonStore, id: string): Lesson {
+function requireLesson(store: LocalLessonStore, id: string): Lesson {
   const lesson = store.get(id);
   if (!lesson) throw new Error(`Lesson not found: ${id}`);
   return lesson;

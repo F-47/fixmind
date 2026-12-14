@@ -5,27 +5,21 @@ import { normalizeForComparison, overlapRatio, significantWords } from "./text-o
 const REFACTOR_PATTERN =
   /\b(mov(e|ing|ed)|extract(ed|ing)?|split(ting)?|rename(d|ing)?|refactor(ed|ing)?|reorganiz(e|ed|ing)|relocat(e|ed|ing))\b/i;
 
-// Visual/styling vocabulary with no behavior implication on its own.
 const UI_ONLY_PATTERN =
-  /\b(css|class ?name|styles?|styling|padding|margins?|colou?rs?|fonts?|spacing|alignment|border-radius|background|hover state|theme colou?r|pixels?|px)\b/i;
+  /\b(css|class ?name|styles?|styling|padding|margins?|colou?rs?|fonts?|spacing|alignment|border-radius|background|hover state|theme colou?r|pixels?|px)\b/gi;
 
-// Words that indicate a real behavior/runtime symptom was involved, even if
-// styling vocabulary also appears (e.g. "the overflow caused a crash").
+const STYLING_CODE_PATTERN =
+  /\b(class|className|style|sx)=["'{]|\bstyled\.|(^|[\s{;])(padding|margin|color|background(-color)?|font-(size|weight|family)|border(-radius)?)(-(top|right|bottom|left))?\s*:\s*[^;\n]+;/im;
+
 const BEHAVIOR_SIGNAL_PATTERN =
-  /\b(crash(es|ed|ing)?|error|exception|throws?|thrown|undefined|null|nan|infinite|leak(s|ed|ing)?|race condition|stale|wrong|incorrect|fail(s|ed|ure|ing)?|broke|broken|bug|freeze[sd]?|hangs?|timeout|data loss|security|injection|overflow|deadlock|duplicate|missing|404|500|memory|unresponsive|crashes|unclickable|inaccessible|non-interactive)\b/i;
+  /\b(crash(es|ed|ing)?|error|exception|throws?|thrown|undefined|null|nan|infinite|leak(s|ed|ing)?|race condition|stale|wrong|incorrect|fail(s|ed|ure|ing)?|broke|broken|bug|freeze[sd]?|hangs?|timeout|data loss|security|injection|overflow|deadlock|duplicate|missing|404|500|memory|unresponsive|crashes|unclickable|inaccessible|non-interactive|lost|overwr(ite|ites|ote|itten)|wiped|corrupt(s|ed|ion)?)\b/i;
 
-// Boilerplate that describes "a fix happened" without saying anything
-// specific about what was wrong or why.
 const GENERIC_PHRASE_PATTERN =
   /\b(the code was wrong|there was a bug|fixed (?:the|a|an) (?:bug|issue|problem)|something was (?:wrong|broken)|made it work|resolved the issue|improved the code|cleaned up the code|general improvement|did ?n't work(?: correctly| properly)?|wasn'?t working|not working (?:correctly|properly)?)\b/i;
 
-// Review questions that only ask the reader to recall/describe the diff,
-// with no transfer to a different situation.
 const RECALL_ONLY_QUESTION_PATTERN =
   /\b(what did you change|what (?:was|did) the (?:fix|change)|summari[sz]e (?:the|your) fix|describe (?:the|your) (?:fix|change)|what changed|how did you fix (?:it|this|the bug|the issue|the problem)|what was the fix)\b/i;
 
-// fixSummary that starts by describing the edit itself ("Added a null
-// check...") rather than why that edit fixes the root cause.
 const PATCH_VERB_PATTERN =
   /^(added|removed|changed|replaced|updated|renamed|set|used|called|wrapped|switched|introduced|deleted|inserted|moved|extracted)\b/i;
 
@@ -68,11 +62,8 @@ function isGenericPlaceholder(value: string): boolean {
 }
 
 export interface LessonQualityResult {
-  /** Hard failures - the lesson should not be saved until these are fixed. */
   errors: string[];
-  /** Soft issues - the lesson is saved, but the caller is told how to improve it. */
   warnings: string[];
-  /** Concrete field-level hints that can be shown as suggestions or autofill prompts. */
   fieldHints: LessonQualityHint[];
 }
 
@@ -121,7 +112,7 @@ export function assessLessonQuality(input: LessonInput): LessonQualityResult {
     });
   }
 
-  if (UI_ONLY_PATTERN.test(narrative) && !hasBehaviorSignal) {
+  if (!hasBehaviorSignal && readsAsStylingOnly(narrative, input)) {
     errors.push(
       "This reads like a UI-only or styling-only change (colors, spacing, className, fonts, etc.) with no " +
         "described user-facing bug or behavior change. Styling tweaks should not be saved as lessons. If this " +
@@ -255,6 +246,27 @@ export function assessLessonQuality(input: LessonInput): LessonQualityResult {
   return { errors, warnings, fieldHints };
 }
 
+function stylingStem(term: string): string {
+  return term
+    .toLowerCase()
+    .replace(/\s+/g, "")
+    .replace("colour", "color")
+    .replace(/^styling$/, "style")
+    .replace(/s$/, "");
+}
+
+function readsAsStylingOnly(narrative: string, input: LessonInput): boolean {
+  const stylingTerms = new Set(
+    Array.from(narrative.matchAll(UI_ONLY_PATTERN), (match) => stylingStem(match[0])),
+  );
+  if (stylingTerms.size >= 2) return true;
+  if (stylingTerms.size === 0) return false;
+  const code = [input.badCodeExample, input.goodCodeExample, input.codeExample]
+    .filter(Boolean)
+    .join("\n");
+  return STYLING_CODE_PATTERN.test(code);
+}
+
 function inferMistakePattern(input: LessonInput): string | undefined {
   const text =
     `${input.title} ${input.problem} ${input.mistake} ${input.rootCause} ${input.fixSummary}`.toLowerCase();
@@ -271,9 +283,10 @@ function inferMistakePattern(input: LessonInput): string | undefined {
 
 export function formatLessonQualityFeedback(result: LessonQualityResult): string[] {
   const lines: string[] = [];
-  if (result.warnings.length > 0) {
+  const notices = [...result.errors, ...result.warnings];
+  if (notices.length > 0) {
     lines.push("Quality notices:");
-    for (const warning of result.warnings) lines.push(`- ${warning}`);
+    for (const notice of notices) lines.push(`- ${notice}`);
   }
   if (result.fieldHints.length > 0) {
     if (lines.length > 0) lines.push("");

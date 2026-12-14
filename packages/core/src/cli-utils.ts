@@ -12,7 +12,7 @@ import {
   spinner,
   text,
 } from "@clack/prompts";
-import type { SupportedClient } from "./setup/index.js";
+import { CLIENT_NAMES, SUPPORTED_CLIENTS, type SupportedClient } from "./setup/index.js";
 import type { Lesson } from "./types.js";
 
 export const common = { input: stdin, output: stdout };
@@ -94,18 +94,9 @@ export function supportedClientOptions(
   detected: SupportedClient[],
 ): Array<{ value: SupportedClient; label: string; hint?: string }> {
   const detectedSet = new Set(detected);
-  const rows: Array<[SupportedClient, string]> = [
-    ["codex", "Codex"],
-    ["claude", "Claude"],
-    ["cursor", "Cursor"],
-    ["opencode", "OpenCode"],
-    ["vscode", "VS Code"],
-    ["copilot", "Copilot CLI"],
-    ["pi", "Pi"],
-  ];
-  return rows.map(([value, label]) => ({
+  return SUPPORTED_CLIENTS.map((value) => ({
     value,
-    label,
+    label: CLIENT_NAMES[value],
     hint: detectedSet.has(value) ? "detected" : undefined,
   }));
 }
@@ -117,19 +108,11 @@ export function validateScope(value: string): "user" | "project" {
 }
 
 export function validateClients(values: string[]): SupportedClient[] {
-  const supported = new Set<SupportedClient>([
-    "codex",
-    "claude",
-    "cursor",
-    "opencode",
-    "vscode",
-    "copilot",
-    "pi",
-  ]);
-  const invalid = values.filter((value) => !supported.has(value as SupportedClient));
+  const supported = new Set<string>(SUPPORTED_CLIENTS);
+  const invalid = values.filter((value) => !supported.has(value));
   if (invalid.length) {
     throw new Error(
-      `Unsupported client(s): ${invalid.join(", ")}. Use codex, claude, cursor, opencode, vscode, copilot, or pi.`,
+      `Unsupported client(s): ${invalid.join(", ")}. Use ${SUPPORTED_CLIENTS.join(", ")}.`,
     );
   }
   return [...new Set(values)] as SupportedClient[];
@@ -140,15 +123,6 @@ export function isAddressInUseError(error: unknown): boolean {
   if ("code" in error && (error as { code?: unknown }).code === "EADDRINUSE") return true;
   const message = error instanceof Error ? error.message : String(error);
   return /address already in use/i.test(message);
-}
-
-export async function askText(
-  message: string,
-  fallback: string | undefined,
-  interactive: boolean,
-): Promise<string> {
-  if (!interactive) return fallback ?? "";
-  return unwrap(await text({ message, defaultValue: fallback || undefined, ...common }));
 }
 
 export function startSpinner(message: string) {
@@ -210,7 +184,7 @@ export function parseArgs(argv: string[]) {
       "include-superseded": B,
       "no-open": B,
       "dry-run": B,
-      help: B,
+      help: { ...B, short: "h" },
       version: { ...B, short: "v" },
       "password-login": B,
       "capture-mode": S,

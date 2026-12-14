@@ -11,11 +11,6 @@ export interface DesktopServerOptions {
   sessionToken?: string;
 }
 
-const DEFAULT_DASHBOARD_DIRECTORY = path.resolve(
-  path.dirname(process.argv[1] ?? process.execPath),
-  "../dashboard",
-);
-
 export function parseDesktopServerArgs(args: string[]): DesktopServerOptions {
   const optionValues = new Map<string, string>();
   for (let index = 0; index < args.length; index += 2) {
@@ -41,12 +36,16 @@ export function parseDesktopServerArgs(args: string[]): DesktopServerOptions {
   return {
     port,
     dataDirectory: optionValues.get("--data-dir"),
-    dashboardDirectory: path.resolve(
-      optionValues.get("--dashboard-dir") ?? DEFAULT_DASHBOARD_DIRECTORY,
-    ),
+    dashboardDirectory: path.resolve(requiredOption(optionValues, "--dashboard-dir")),
     logFile: optionValues.get("--log-file"),
     sessionToken: optionValues.get("--session-token"),
   };
+}
+
+function requiredOption(values: Map<string, string>, name: string): string {
+  const value = values.get(name);
+  if (value === undefined) throw new Error(`${name} is required.`);
+  return value;
 }
 
 export async function runDesktopServer(args = process.argv.slice(2)): Promise<void> {
