@@ -3,7 +3,7 @@ import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 
 const DOWNLOAD_URL =
-  process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL ?? "https://github.com/F-47/fixmind/releases/latest";
+  process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL || "https://github.com/F-47/fixmind/releases/latest";
 
 export const metadata = pageMetadata({
   title: "Fixmind - Download",
@@ -32,7 +32,7 @@ const access = [
 
 export default function DownloadPage() {
   return (
-    <main className="relative overflow-hidden px-6 py-16 sm:py-20">
+    <div className="relative overflow-hidden px-6 py-16 sm:py-20">
       <div className="bg-grid absolute inset-0 -z-10 opacity-[0.22]" aria-hidden="true" />
       <div
         className="absolute left-[-10%] top-[-8%] -z-10 h-72 w-72 rounded-full bg-accent/10 blur-3xl"
@@ -134,6 +134,6 @@ export default function DownloadPage() {
           </article>
         ))}
       </section>
-    </main>
+    </div>
   );
 }

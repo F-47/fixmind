@@ -11,6 +11,8 @@ use std::path::PathBuf;
 use std::process::Command;
 #[cfg(debug_assertions)]
 use std::process::Stdio;
+#[cfg(not(debug_assertions))]
+use std::sync::atomic::AtomicBool;
 use std::sync::{atomic::Ordering, Mutex};
 #[cfg(not(debug_assertions))]
 use std::time::Duration;
@@ -30,6 +32,9 @@ use tauri_plugin_shell::{
 #[cfg(not(debug_assertions))]
 use crate::desktop_log_path;
 use crate::{write_desktop_log, DASHBOARD_HOST, SESSION_TOKEN, SHUTTING_DOWN};
+
+#[cfg(not(debug_assertions))]
+pub(crate) static SIDECAR_READY: AtomicBool = AtomicBool::new(false);
 
 #[cfg(debug_assertions)]
 static DASHBOARD_PROCESS: Mutex<Option<std::process::Child>> = Mutex::new(None);
@@ -60,9 +65,9 @@ fn find_cli_entry() -> Option<PathBuf> {
     // workspace CLI entry directly so the dev server always matches the repo.
     let cli_entry = env::var_os("CARGO_MANIFEST_DIR")?;
     let cli_entry = PathBuf::from(cli_entry)
-        .parent()? // apps/desktop/src-tauri -> apps/desktop
-        .parent()? // apps/desktop -> apps
-        .parent()? // apps -> repository root
+        .parent()?
+        .parent()?
+        .parent()?
         .join("packages")
         .join("core")
         .join("dist")
@@ -134,6 +139,7 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
         .get()
         .ok_or("Desktop session token is unavailable.")?;
     let (session_name, session_value) = session_token_environment(session_token);
+    SIDECAR_READY.store(false, Ordering::Release);
     let (mut events, child) = app
         .shell()
         .sidecar("fixmind-server")
@@ -150,7 +156,11 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
         while let Some(event) = events.recv().await {
             match event {
                 CommandEvent::Stdout(bytes) => {
-                    write_desktop_log(&log_handle, &String::from_utf8_lossy(&bytes));
+                    let output = String::from_utf8_lossy(&bytes);
+                    if is_ready_event(&output, port) {
+                        SIDECAR_READY.store(true, Ordering::Release);
+                    }
+                    write_desktop_log(&log_handle, &output);
                 }
                 CommandEvent::Stderr(bytes) => {
                     write_desktop_log(&log_handle, &String::from_utf8_lossy(&bytes));
@@ -162,6 +172,7 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
                         if let Some(window) = log_handle.get_webview_window("main") {
                             let _ = window.set_title("Fixmind - dashboard stopped");
                         }
+                        crate::dashboard_stopped(&log_handle);
                     }
                 }
                 _ => {}
@@ -169,6 +180,16 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
         }
     });
     Ok(())
+}
+
+#[cfg(any(not(debug_assertions), test))]
+fn is_ready_event(line: &str, port: u16) -> bool {
+    let Ok(event) = serde_json::from_str::<serde_json::Value>(line.trim()) else {
+        return false;
+    };
+    event.get("event").and_then(|value| value.as_str()) == Some("ready")
+        && event.get("url").and_then(|value| value.as_str())
+            == Some(format!("http://{DASHBOARD_HOST}:{port}").as_str())
 }
 
 pub(crate) fn available_port() -> Result<u16, String> {
@@ -226,9 +247,7 @@ pub(crate) fn generate_session_token() -> String {
 pub(crate) fn stop_dashboard_process() {
     if let Ok(mut process) = DASHBOARD_PROCESS.lock() {
         if let Some(mut child) = process.take() {
-            // The dev child is a .cmd shim whose grandchildren (the CLI server
-            // launcher and dashboard server) survive a direct kill. Kill the
-            // whole tree so the dashboard port is released for the next run.
+            // The node CLI starts the dashboard server as its own child, which survives a direct kill.
             let _ = Command::new("taskkill")
                 .args(["/T", "/F", "/PID", &child.id().to_string()])
                 .stdin(Stdio::null())
@@ -275,9 +294,22 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        available_port, development_dashboard_arguments, generate_session_token,
+        available_port, development_dashboard_arguments, generate_session_token, is_ready_event,
         packaged_dashboard_arguments, session_token_environment, should_report_dashboard_exit,
     };
+
+    #[test]
+    fn accepts_only_the_ready_event_for_the_reserved_port() {
+        assert!(is_ready_event(
+            "{\"event\":\"ready\",\"url\":\"http://127.0.0.1:4321\"}\n",
+            4321
+        ));
+        assert!(!is_ready_event(
+            "{\"event\":\"ready\",\"url\":\"http://127.0.0.1:9999\"}",
+            4321
+        ));
+        assert!(!is_ready_event("starting", 4321));
+    }
 
     #[test]
     fn packaged_sidecar_arguments_preserve_paths_and_port() {

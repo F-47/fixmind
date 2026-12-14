@@ -1,7 +1,7 @@
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader } from "../storage/index.js";
 import type { Lesson } from "../types.js";
 
-export function findLesson(store: LessonStore, idOrPrefix: string): Lesson {
+export function findLesson(store: LessonReader, idOrPrefix: string): Lesson {
   const exact = store.get(idOrPrefix);
   if (exact) return exact;
 

@@ -1,13 +1,46 @@
-import { decrypt, deriveKey, encrypt, generateSalt, MIN_PASSPHRASE_LENGTH } from "../crypto.js";
-import { PRICING_URL, type SessionTokens, type SyncBackend } from "./backend.js";
-import { readSyncConfig, type SyncConfig } from "./config.js";
+import {
+  decrypt,
+  deriveKey,
+  encrypt,
+  generateSalt,
+  isLegacySalt,
+  MIN_PASSPHRASE_LENGTH,
+} from "../crypto.js";
+import {
+  PRICING_URL,
+  SESSION_EXPIRED_MESSAGE,
+  SessionExpiredError,
+  type SessionTokens,
+  type SyncBackend,
+} from "./backend.js";
+import type { SyncConfig } from "./config.js";
 
 const VERIFIER_PLAINTEXT = "fixmind-sync-verify";
 
+function verifierMatches(
+  record: { verifierIv: string; verifierCiphertext: string },
+  key: Buffer,
+): boolean {
+  try {
+    return (
+      decrypt({ iv: record.verifierIv, ciphertext: record.verifierCiphertext }, key) ===
+      VERIFIER_PLAINTEXT
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function isAuthError(error: unknown): boolean {
+  if (error instanceof SessionExpiredError) return true;
   const message = error instanceof Error ? error.message : String(error);
-  return /invalid refresh token|refresh token not found|jwt expired|session not found/i.test(
-    message,
+  return isAuthErrorMessage(message);
+}
+
+export function isAuthErrorMessage(message: string): boolean {
+  return (
+    message === SESSION_EXPIRED_MESSAGE ||
+    /invalid refresh token|refresh token not found|jwt expired|session not found/i.test(message)
   );
 }
 
@@ -23,34 +56,33 @@ export async function isEntitled(
   return Number.isFinite(expiresAt) && expiresAt > Date.now();
 }
 
-export async function requireEntitlement(
-  activeBackend: SyncBackend,
-  sessionTokens: SessionTokens,
-): Promise<void> {
-  if (!(await isEntitled(activeBackend, sessionTokens))) {
+export function requireEntitlement(entitled: boolean): void {
+  if (!entitled) {
     throw new Error(
       `Fixmind sync requires an active Pro or Team plan. Subscribe at ${PRICING_URL}, then run \`npx fixmind sync push\` (or \`pull\`) again.`,
     );
   }
 }
 
-export async function establishKey(
-  activeBackend: SyncBackend,
-  userId: string,
-  sessionTokens: SessionTokens,
-  passphrase: string,
-  entitled: boolean,
-): Promise<{ key: Buffer; salt: string }> {
+export async function establishKey({
+  activeBackend,
+  userId,
+  sessionTokens,
+  passphrase,
+  entitled,
+  previousConfig,
+}: {
+  activeBackend: SyncBackend;
+  userId: string;
+  sessionTokens: SessionTokens;
+  passphrase: string;
+  entitled: boolean;
+  previousConfig: SyncConfig | undefined;
+}): Promise<{ key: Buffer; salt: string }> {
   const record = await activeBackend.getUserRecord(userId, sessionTokens);
   if (record) {
     const key = deriveKey(passphrase, record.salt);
-    let verified: string;
-    try {
-      verified = decrypt({ iv: record.verifierIv, ciphertext: record.verifierCiphertext }, key);
-    } catch {
-      throw new Error("Incorrect passphrase for this sync account.");
-    }
-    if (verified !== VERIFIER_PLAINTEXT)
+    if (!verifierMatches(record, key))
       throw new Error("Incorrect passphrase for this sync account.");
     return { key, salt: record.salt };
   }
@@ -65,8 +97,14 @@ export async function establishKey(
     });
   };
 
-  const local = readSyncConfig();
-  if (local && local.userId === userId && local.salt && local.keyBase64) {
+  const local = previousConfig;
+  if (
+    local &&
+    local.userId === userId &&
+    local.salt &&
+    local.keyBase64 &&
+    !isLegacySalt(local.salt)
+  ) {
     const localKey = deriveKey(passphrase, local.salt);
     if (localKey.toString("base64") !== local.keyBase64) {
       throw new Error("Incorrect passphrase for this sync account.");
@@ -102,13 +140,7 @@ export async function ensureUserRecord(
     });
     return;
   }
-  let verified: string | undefined;
-  try {
-    verified = decrypt({ iv: record.verifierIv, ciphertext: record.verifierCiphertext }, key);
-  } catch {
-    verified = undefined;
-  }
-  if (verified !== VERIFIER_PLAINTEXT) {
+  if (!verifierMatches(record, key)) {
     throw new Error(
       "This machine's sync passphrase does not match the account. Run `npx fixmind login` again with your sync passphrase.",
     );

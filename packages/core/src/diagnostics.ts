@@ -1,23 +1,24 @@
 import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
 import { readConfig } from "./config.js";
 import { readGitContext } from "./git.js";
 import { buildGitAutofill } from "./git-autofill.js";
 import { configPath } from "./paths.js";
-import { detectClients } from "./setup/index.js";
-import { isRecord } from "./utils.js";
-
-const FIXMIND_SAVE_TOOL = "mcp__fixmind__save_lesson";
+import {
+  CLIENT_NAMES,
+  type ClaudePermissionState,
+  claudePermissionState,
+  detectClients,
+  FIXMIND_SAVE_TOOL,
+  hasInstructions,
+  type SetupScope,
+  SUPPORTED_CLIENTS,
+  type SupportedClient,
+} from "./setup/index.js";
 
 interface SetupScopeStatus {
-  anyInstructions: boolean;
-  claudeInstructions: boolean;
-  codexInstructions: boolean;
-  cursorInstructions: boolean;
-  opencodeInstructions: boolean;
-  copilotInstructions: boolean;
-  claudePermission: "enabled" | "missing" | "invalid";
+  instructions: Record<SupportedClient, boolean>;
+  claudePermission: ClaudePermissionState;
 }
 
 export function buildDiagnosticsReport(
@@ -29,8 +30,8 @@ export function buildDiagnosticsReport(
   const configFile = configPath();
   const config = readConfig(configFile);
   const detectedClients = detectClients(homeDirectory);
-  const userScope = inspectSetupScope(homeDirectory);
-  const projectScope = inspectSetupScope(cwd);
+  const userScope = inspectSetupScope(homeDirectory, cwd, "user");
+  const projectScope = inspectSetupScope(homeDirectory, cwd, "project");
 
   const lines: string[] = [
     "Fixmind diagnostics",
@@ -78,80 +79,35 @@ export function buildDiagnosticsReport(
   return lines;
 }
 
-function inspectSetupScope(scopeDirectory: string): SetupScopeStatus {
-  const claudeInstructions =
-    hasFixmindMarker(
-      path.join(scopeDirectory, ".claude", "CLAUDE.md"),
-      "fixmind:instructions:start",
-    ) || hasFixmindMarker(path.join(scopeDirectory, "CLAUDE.md"), "fixmind:instructions:start");
-  const codexInstructions = hasFixmindMarker(
-    path.join(scopeDirectory, "AGENTS.md"),
-    "fixmind:instructions:start",
-  );
-  const cursorInstructions = hasFixmindMarker(
-    path.join(scopeDirectory, ".cursor", "rules", "fixmind.mdc"),
-    "alwaysApply: true",
-  );
-  // OpenCode's user-scope instructions live under ~/.config/opencode, while
-  // every other known location shares the Codex/prefix paths already checked.
-  const opencodeInstructions =
-    codexInstructions ||
-    hasFixmindMarker(
-      path.join(scopeDirectory, ".config", "opencode", "AGENTS.md"),
-      "fixmind:instructions:start",
-    );
-  const copilotInstructions = hasFixmindMarker(
-    path.join(scopeDirectory, ".github", "copilot-instructions.md"),
-    "fixmind:instructions:start",
-  );
+function inspectSetupScope(
+  homeDirectory: string,
+  projectDirectory: string,
+  scope: SetupScope,
+): SetupScopeStatus {
+  const instructions = Object.fromEntries(
+    SUPPORTED_CLIENTS.map((client) => [
+      client,
+      hasInstructions(client, homeDirectory, projectDirectory, scope),
+    ]),
+  ) as Record<SupportedClient, boolean>;
   return {
-    anyInstructions:
-      claudeInstructions ||
-      codexInstructions ||
-      cursorInstructions ||
-      opencodeInstructions ||
-      copilotInstructions,
-    claudeInstructions,
-    codexInstructions,
-    cursorInstructions,
-    opencodeInstructions,
-    copilotInstructions,
-    claudePermission: inspectClaudePermission(scopeDirectory),
+    instructions,
+    claudePermission: claudePermissionState(homeDirectory, projectDirectory, scope),
   };
 }
 
-function inspectClaudePermission(scopeDirectory: string): SetupScopeStatus["claudePermission"] {
-  const settingsPath = path.join(scopeDirectory, ".claude", "settings.json");
-  if (!fs.existsSync(settingsPath)) return "missing";
-
-  try {
-    const parsed = JSON.parse(fs.readFileSync(settingsPath, "utf8")) as Record<string, unknown>;
-    const permissions = isRecord(parsed.permissions) ? parsed.permissions : undefined;
-    const allow = Array.isArray(permissions?.allow) ? permissions.allow : [];
-    return allow.includes(FIXMIND_SAVE_TOOL) ? "enabled" : "missing";
-  } catch {
-    return "invalid";
-  }
-}
-
-function hasFixmindMarker(filePath: string, marker: string): boolean {
-  if (!fs.existsSync(filePath)) return false;
-  try {
-    return fs.readFileSync(filePath, "utf8").includes(marker);
-  } catch {
-    return false;
-  }
+function hasAnyInstructions(status: SetupScopeStatus): boolean {
+  return Object.values(status.instructions).some(Boolean);
 }
 
 function formatScopeStatus(label: string, status: SetupScopeStatus): string {
   return [
     `${label}:`,
-    `  Claude instructions: ${status.claudeInstructions ? "present" : "missing"}`,
     `  Claude save permission: ${status.claudePermission}`,
-    `  Codex instructions: ${status.codexInstructions ? "present" : "missing"}`,
-    `  OpenCode instructions: ${status.opencodeInstructions ? "present" : "missing"}`,
-    `  Copilot instructions: ${status.copilotInstructions ? "present" : "missing"}`,
-    `  Cursor instructions: ${status.cursorInstructions ? "present" : "missing"}`,
+    ...SUPPORTED_CLIENTS.map(
+      (client) =>
+        `  ${CLIENT_NAMES[client]} instructions: ${status.instructions[client] ? "present" : "missing"}`,
+    ),
   ].join("\n");
 }
 
@@ -171,17 +127,17 @@ function collectBlockers(
     blockers.push("The working tree is clean, so there is no diff to capture.");
   }
 
-  if (!userScope.anyInstructions && !projectScope.anyInstructions) {
+  if (!hasAnyInstructions(userScope) && !hasAnyInstructions(projectScope)) {
     blockers.push("No Fixmind instructions were found in either the user or project scope.");
   }
 
   if (
-    (userScope.claudeInstructions || projectScope.claudeInstructions) &&
+    (userScope.instructions.claude || projectScope.instructions.claude) &&
     userScope.claudePermission !== "enabled" &&
     projectScope.claudePermission !== "enabled"
   ) {
     blockers.push(
-      "Claude Code does not appear to allow the mcp__fixmind__save_lesson tool in this scope.",
+      `Claude Code does not appear to allow the ${FIXMIND_SAVE_TOOL} tool in this scope.`,
     );
   }
 

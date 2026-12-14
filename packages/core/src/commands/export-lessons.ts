@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import { optionString } from "../cli-utils.js";
 import { lessonsToAnki, lessonsToJson, lessonsToMarkdown } from "../export.js";
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader } from "../storage/index.js";
 import { findLesson } from "./find-lesson.js";
 import type { CommandDefinition } from "./registry.js";
 
-function exportLessons(store: LessonStore, options: Record<string, string | boolean>): void {
+function exportLessons(store: LessonReader, options: Record<string, string | boolean>): void {
   const format = optionString(options.format) ?? "json";
   if (format !== "json" && format !== "md" && format !== "anki") {
     throw new Error("--format must be json, md, or anki.");

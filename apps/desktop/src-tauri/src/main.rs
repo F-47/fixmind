@@ -11,7 +11,9 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use tauri::{window::Color, Manager, Theme, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    ipc::CapabilityBuilder, window::Color, Manager, Theme, WebviewUrl, WebviewWindowBuilder,
+};
 
 mod dashboard_client;
 mod dashboard_process;
@@ -54,6 +56,7 @@ fn main() {
             match available_port() {
                 Ok(port) => {
                     DASHBOARD_PORT.store(port, Ordering::Release);
+                    handle.add_capability(dashboard_capability(port))?;
                     create_main_window(&handle, Some(port))?;
                     log_updater_setup(&handle);
                     start_startup_sequence(handle, port);
@@ -75,6 +78,16 @@ fn main() {
             shutdown_dashboard(app);
         }
     });
+}
+
+fn dashboard_capability(port: u16) -> CapabilityBuilder {
+    CapabilityBuilder::new("dashboard")
+        .remote(format!("http://{DASHBOARD_HOST}:{port}"))
+        .local(false)
+        .window("main")
+        .permission("core:default")
+        .permission("notification:default")
+        .permission("updater:default")
 }
 
 fn create_main_window(handle: &tauri::AppHandle, dashboard_port: Option<u16>) -> tauri::Result<()> {
@@ -120,10 +133,17 @@ fn startup_status() -> StartupStatus {
 }
 
 #[tauri::command]
-fn retry_startup(app: tauri::AppHandle) {
-    SHUTTING_DOWN.store(false, Ordering::Release);
-    stop_dashboard_process();
+async fn retry_startup(app: tauri::AppHandle) {
+    if current_startup_state() == "starting" {
+        return;
+    }
     set_startup_state("starting", None);
+    SHUTTING_DOWN.store(true, Ordering::Release);
+    let _ = tauri::async_runtime::spawn_blocking(stop_dashboard_process).await;
+    SHUTTING_DOWN.store(false, Ordering::Release);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_title("Fixmind");
+    }
     let port = DASHBOARD_PORT.load(Ordering::Acquire);
     if port == 0 {
         startup_failed(&app, "Restart Fixmind to retry startup.".to_string());
@@ -134,7 +154,38 @@ fn retry_startup(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn restart_fixmind(app: tauri::AppHandle) {
+    shutdown_dashboard(&app);
     app.restart();
+}
+
+fn current_startup_state() -> &'static str {
+    STARTUP_STATE.lock().map(|state| *state).unwrap_or("failed")
+}
+
+#[cfg(not(debug_assertions))]
+pub(crate) fn dashboard_stopped(handle: &tauri::AppHandle) {
+    if current_startup_state() != "ready" {
+        return;
+    }
+    startup_failed_as(
+        handle,
+        "server",
+        "The dashboard stopped unexpectedly.".to_string(),
+    );
+    if let Some(window) = handle.get_webview_window("main") {
+        if let Ok(startup_page) = app_page_url().parse() {
+            let _ = window.navigate(startup_page);
+        }
+    }
+}
+
+#[cfg(not(debug_assertions))]
+fn app_page_url() -> &'static str {
+    if cfg!(windows) {
+        "http://tauri.localhost/index.html"
+    } else {
+        "tauri://localhost/index.html"
+    }
 }
 
 #[tauri::command]
@@ -192,9 +243,14 @@ fn start_startup_sequence(handle: tauri::AppHandle, port: u16) {
         if let Err(error) = start_dashboard(&handle, port) {
             return startup_failed(&handle, error);
         }
-        if !wait_for_dashboard(Duration::from_secs(10)) {
-            return startup_failed(
+        let started =
+            tauri::async_runtime::spawn_blocking(|| wait_for_dashboard(Duration::from_secs(10)))
+                .await
+                .unwrap_or(false);
+        if !started {
+            return startup_failed_as(
                 &handle,
+                "server",
                 "The local workspace took too long to respond.".to_string(),
             );
         }
@@ -206,18 +262,32 @@ fn start_startup_sequence(handle: tauri::AppHandle, port: u16) {
                 Ok(_) => {
                     set_startup_state("ready", None);
                 }
-                Err(error) => {
-                    startup_failed(&handle, format!("Could not open the dashboard: {error}"))
-                }
+                Err(error) => startup_failed_as(
+                    &handle,
+                    "startup",
+                    format!("Could not open the dashboard: {error}"),
+                ),
             },
-            None => startup_failed(&handle, "The Fixmind window is unavailable.".to_string()),
+            None => startup_failed_as(
+                &handle,
+                "startup",
+                "The Fixmind window is unavailable.".to_string(),
+            ),
         }
     });
 }
 
 fn startup_failed(handle: &tauri::AppHandle, error: String) {
+    let category = classify_startup_error(&error);
+    startup_failed_as(handle, category, error);
+}
+
+fn startup_failed_as(handle: &tauri::AppHandle, category: &'static str, error: String) {
     write_desktop_log(handle, &error);
     set_startup_state("failed", Some(error));
+    if let Ok(mut current) = STARTUP_CATEGORY.lock() {
+        *current = category;
+    }
 }
 
 fn set_startup_state(state: &'static str, error: Option<String>) {
@@ -228,10 +298,7 @@ fn set_startup_state(state: &'static str, error: Option<String>) {
         *current_error = error;
     }
     if let Ok(mut category) = STARTUP_CATEGORY.lock() {
-        *category = match STARTUP_ERROR.lock().ok().and_then(|error| error.clone()) {
-            Some(error) => classify_startup_error(&error),
-            None => "startup",
-        };
+        *category = "startup";
     }
 }
 
@@ -239,11 +306,11 @@ fn classify_startup_error(error: &str) -> &'static str {
     let lower = error.to_ascii_lowercase();
     if lower.contains("resource") || lower.contains("dashboard files") {
         "resources"
-    } else if lower.contains("permission") || lower.contains("access") {
+    } else if lower.contains("permission") || lower.contains("access is denied") {
         "permissions"
-    } else if lower.contains("database") || lower.contains("sqlite") || lower.contains("data") {
+    } else if lower.contains("database") || lower.contains("sqlite") {
         "data"
-    } else if lower.contains("sidecar") || lower.contains("dashboard stopped") {
+    } else if lower.contains("sidecar") || lower.contains("fixmind server") {
         "server"
     } else {
         "startup"

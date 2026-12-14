@@ -1,7 +1,8 @@
-import { execFile } from "node:child_process";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { openInBrowser } from "./browser.js";
 import { buildDashboardData } from "./dashboard-data.js";
 import {
   clientErrorMessage,
@@ -15,7 +16,8 @@ import {
 import { lessonsToJson, lessonsToMarkdown } from "./export.js";
 import type { LessonAnswers, Lessons } from "./lessons/index.js";
 import { createLessons, pushInBackground } from "./lessons/index.js";
-import { createLessonStore, type LessonStore } from "./storage/index.js";
+import { createLessonStore, type LessonReader, type LessonStore } from "./storage/index.js";
+import type { SyncEngine } from "./sync/index.js";
 import type { Understanding } from "./types.js";
 import { isRecord } from "./utils.js";
 
@@ -30,6 +32,8 @@ export interface DashboardOptions {
 
 export interface DashboardHandle {
   url: string;
+  openUrl: string;
+  sessionToken: string;
   close(): Promise<void>;
 }
 
@@ -47,15 +51,18 @@ export async function startDashboard(options: DashboardOptions = {}): Promise<Da
     store,
     onChange: options.onLessonChange ?? pushInBackground(store),
   });
-  const { autoPullOnStart, scheduleAutoPush } = await import("./sync/index.js");
-  await autoPullOnStart(store);
+  const { autoPullOnStart, createSyncEngine, scheduleAutoPush } = await import("./sync/index.js");
   scheduleAutoPush(store);
+  const sync = createSyncEngine(store);
+  const sessionToken =
+    options.sessionToken || process.env.FIXMIND_SESSION_TOKEN || randomBytes(32).toString("hex");
   const server = http.createServer((request, response) => {
     void handleRequest(
       store,
       lessons,
+      sync,
       path.resolve(options.dashboardDirectory ?? DEFAULT_DASHBOARD_DIRECTORY),
-      options.sessionToken ?? process.env.FIXMIND_SESSION_TOKEN,
+      sessionToken,
       request,
       response,
     );
@@ -67,24 +74,30 @@ export async function startDashboard(options: DashboardOptions = {}): Promise<Da
   });
   const address = server.address() as AddressInfo;
   const url = `http://${HOST}:${address.port}`;
-  if (options.open !== false) openBrowser(url);
+  const openUrl = `${url}/#token=${encodeURIComponent(sessionToken)}`;
+  const startupPull = autoPullOnStart(store);
+  if (options.open !== false) openInBrowser(openUrl);
 
   return {
     url,
+    openUrl,
+    sessionToken,
     async close() {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });
+      await startupPull;
       if (ownsStore) store.close();
     },
   };
 }
 
 async function handleRequest(
-  store: LessonStore,
+  store: LessonReader,
   lessons: Lessons,
+  sync: SyncEngine,
   dashboardDirectory: string,
-  sessionToken: string | undefined,
+  sessionToken: string,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -99,7 +112,10 @@ async function handleRequest(
       return;
     }
     if (url.pathname.startsWith("/api/") && !authorizeApiRequest(request, sessionToken)) {
-      sendJson(response, 401, { error: "Unauthorized." });
+      sendJson(response, 401, {
+        error:
+          "Unauthorized. Open the dashboard from the link that `fixmind dashboard` printed in your terminal.",
+      });
       return;
     }
     if (url.pathname.startsWith("/api/") && !hasTrustedOrigin(request)) {
@@ -154,9 +170,8 @@ async function handleRequest(
     }
 
     if (request.method === "POST" && url.pathname === "/api/sync/pull") {
-      const { createSyncEngine } = await import("./sync/index.js");
       try {
-        const result = await withDashboardSyncTimeout(() => createSyncEngine(store).pull());
+        const result = await withDashboardSyncTimeout(() => sync.pull());
         sendJson(response, 200, result);
       } catch (error) {
         sendJson(response, 400, { error: clientErrorMessage(error) });
@@ -165,9 +180,8 @@ async function handleRequest(
     }
 
     if (request.method === "POST" && url.pathname === "/api/sync/run") {
-      const { createSyncEngine } = await import("./sync/index.js");
       try {
-        const result = await withDashboardSyncTimeout(() => createSyncEngine(store).run());
+        const result = await withDashboardSyncTimeout(() => sync.run());
         sendJson(response, 200, result);
       } catch (error) {
         sendJson(response, 400, { error: clientErrorMessage(error) });
@@ -176,12 +190,7 @@ async function handleRequest(
     }
 
     if (request.method === "GET" && url.pathname === "/api/sync/status") {
-      const { createSyncEngine } = await import("./sync/index.js");
-      sendJson(
-        response,
-        200,
-        await withDashboardSyncTimeout(() => createSyncEngine(store).status()),
-      );
+      sendJson(response, 200, await withDashboardSyncTimeout(() => sync.status()));
       return;
     }
 
@@ -212,9 +221,10 @@ async function handleRequest(
   }
 }
 
-function authorizeApiRequest(request: IncomingMessage, sessionToken: string | undefined): boolean {
-  if (!sessionToken) return true;
-  return request.headers.authorization === `Bearer ${sessionToken}`;
+function authorizeApiRequest(request: IncomingMessage, sessionToken: string): boolean {
+  const presented = Buffer.from(request.headers.authorization ?? "");
+  const expected = Buffer.from(`Bearer ${sessionToken}`);
+  return presented.length === expected.length && timingSafeEqual(presented, expected);
 }
 
 const TRUSTED_HOSTNAMES = new Set([HOST, "localhost"]);
@@ -234,7 +244,7 @@ function hasTrustedOrigin(request: IncomingMessage): boolean {
 }
 
 async function saveReview(
-  store: LessonStore,
+  store: LessonReader,
   lessons: Lessons,
   lessonId: string,
   request: IncomingMessage,
@@ -265,21 +275,20 @@ function validateUnderstanding(value: unknown): Understanding {
   throw new Error("Choose an understanding level.");
 }
 
-function openBrowser(url: string): void {
-  const command =
-    process.platform === "win32"
-      ? { file: "cmd", args: ["/c", "start", "", url] }
-      : process.platform === "darwin"
-        ? { file: "open", args: [url] }
-        : { file: "xdg-open", args: [url] };
-  execFile(command.file, command.args, { windowsHide: true }, () => undefined);
-}
-
 async function withDashboardSyncTimeout<T>(operation: () => Promise<T>): Promise<T> {
-  return Promise.race([
-    operation(),
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Sync timed out. Try again.")), DASHBOARD_SYNC_TIMEOUT_MS),
-    ),
-  ]);
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new Error("Sync timed out. It may still finish in the background; check again shortly."),
+        ),
+      DASHBOARD_SYNC_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([operation(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

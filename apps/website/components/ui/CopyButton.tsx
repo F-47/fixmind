@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { useState } from "react";
 import { trackUmamiEvent } from "@/lib/umami";
 
@@ -17,20 +17,22 @@ export function CopyButton({
   eventName = "copy_command",
   eventData,
 }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
+      setStatus("failed");
+      setTimeout(() => setStatus("idle"), 1800);
       return;
     }
-    setCopied(true);
+    setStatus("copied");
     trackUmamiEvent(eventName, {
       command: text,
       ...eventData,
     });
-    setTimeout(() => setCopied(false), 1800);
+    setTimeout(() => setStatus("idle"), 1800);
   }
 
   const className =
@@ -42,11 +44,16 @@ export function CopyButton({
     <button
       type="button"
       onClick={handleCopy}
-      aria-label={copied ? "Copied to clipboard" : "Copy"}
+      aria-label={
+        status === "copied" ? "Copied to clipboard" : status === "failed" ? "Copy failed" : "Copy"
+      }
+      title={status === "failed" ? "Copy failed. Select the text and copy it manually." : undefined}
       className={className}
     >
-      {copied ? (
+      {status === "copied" ? (
         <Check size={14} className="text-good" />
+      ) : status === "failed" ? (
+        <X size={14} className="text-bad" />
       ) : (
         <Copy size={14} className="transition-colors group-hover:text-accent" />
       )}

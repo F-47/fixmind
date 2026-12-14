@@ -1,18 +1,16 @@
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PracticeEmptyState } from "@/components/practice/PracticeEmptyState";
 import { PracticeModeSelector } from "@/components/practice/PracticeModeSelector";
-import {
-  type PracticeMcqFeedback,
-  PracticePromptCard,
-} from "@/components/practice/PracticePromptCard";
+import { PracticePromptCard } from "@/components/practice/PracticePromptCard";
 import { PracticeRelatedLessons } from "@/components/practice/PracticeRelatedLessons";
 import { PracticeSessionComplete } from "@/components/practice/PracticeSessionComplete";
 import { useDashboardData } from "@/hooks/useDashboardData";
-import { buildPracticeCard, getPracticeLessons, scorePracticeResult } from "@/lib/practice";
+import { usePracticeCard } from "@/hooks/usePracticeCard";
+import { buildPracticeCard, getPracticeLessons } from "@/lib/practice";
 import { findProactiveMemoryMatches } from "@/lib/proactive-memory";
-import type { PracticeMode, Understanding } from "@/lib/types";
+import type { PracticeMode } from "@/lib/types";
 
 export function PracticePage() {
   const { data, error, loadDashboardData, submitReview } = useDashboardData();
@@ -20,18 +18,17 @@ export function PracticePage() {
   const [mode, setMode] = useState<PracticeMode>("mixed");
   const [sessionLessonIds, setSessionLessonIds] = useState<string[]>([]);
   const [sessionTotal, setSessionTotal] = useState(0);
-  const [answer, setAnswer] = useState("");
-  const [selectedChoice, setSelectedChoice] = useState("");
-  const [revealed, setRevealed] = useState(false);
-  const [mcqFeedback, setMcqFeedback] = useState<PracticeMcqFeedback>(null);
-  const [pendingMcqSubmission, setPendingMcqSubmission] = useState<{
-    answer: string;
-    result: Understanding;
-  } | null>(null);
-  const [saving, setSaving] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(false);
-  const [sessionError, setSessionError] = useState("");
   const [sessionSeed, setSessionSeed] = useState(0);
+  const startingSession = useRef(true);
+
+  const startNewSession = useCallback(() => {
+    startingSession.current = true;
+    setSessionLessonIds([]);
+    setSessionTotal(0);
+    setSessionLoading(true);
+    setSessionSeed((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!data) {
@@ -41,36 +38,26 @@ export function PracticePage() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: switching practice modes starts a new session
   useEffect(() => {
-    setSessionLessonIds([]);
-    setSessionTotal(0);
-    setAnswer("");
-    setSelectedChoice("");
-    setRevealed(false);
-    setMcqFeedback(null);
-    setPendingMcqSubmission(null);
-    setSessionLoading(true);
-    setSessionError("");
-    setSaving(false);
-    setSessionSeed((value) => value + 1);
+    startNewSession();
   }, [mode]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the seed intentionally rebuilds a completed session
   useEffect(() => {
     if (!data) return;
 
-    const availableIds = new Set(data.lessons.map((lesson) => lesson.id));
-    setSessionLessonIds((current) => {
-      if (current.length === 0) {
-        const initialIds = getPracticeLessons(data).map((lesson) => lesson.id);
-        setSessionTotal(initialIds.length);
-        setSessionLoading(false);
-        return initialIds;
-      }
-
-      const nextIds = current.filter((id) => availableIds.has(id));
-      setSessionLoading(false);
-      return nextIds.length === current.length ? current : nextIds;
-    });
+    if (startingSession.current) {
+      startingSession.current = false;
+      const initialIds = getPracticeLessons(data).map((lesson) => lesson.id);
+      setSessionLessonIds(initialIds);
+      setSessionTotal(initialIds.length);
+    } else {
+      const availableIds = new Set(data.lessons.map((lesson) => lesson.id));
+      setSessionLessonIds((current) => {
+        const nextIds = current.filter((id) => availableIds.has(id));
+        return nextIds.length === current.length ? current : nextIds;
+      });
+    }
+    setSessionLoading(false);
   }, [data, sessionSeed]);
 
   const currentLesson = useMemo(
@@ -80,9 +67,10 @@ export function PracticePage() {
         : null,
     [data, sessionLessonIds],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a card keeps its question type while shown, even after saving its review reloads the data
   const card = useMemo(
     () => (data && currentLesson ? buildPracticeCard(currentLesson, data.lessons, mode) : null),
-    [data, currentLesson, mode],
+    [currentLesson?.id, mode],
   );
   const relatedLessons = useMemo(
     () => (data && currentLesson ? findProactiveMemoryMatches(currentLesson, data.lessons) : []),
@@ -93,77 +81,9 @@ export function PracticePage() {
       ? 0
       : sessionTotal - sessionLessonIds.length + 1;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each card starts with fresh answer state
-  useEffect(() => {
-    setRevealed(false);
-    setAnswer("");
-    setSelectedChoice("");
-    setMcqFeedback(null);
-    setPendingMcqSubmission(null);
-    setSessionError("");
-  }, [currentLesson?.id]);
-
-  async function savePracticeResult(
-    result: Understanding,
-    submittedAnswer: string,
-  ): Promise<boolean> {
-    if (!card) return false;
-    if (!submittedAnswer.trim()) {
-      setSessionError(
-        card.mode === "mcq"
-          ? "Pick an answer before saving."
-          : "Write a short answer before saving.",
-      );
-      return false;
-    }
-
-    setSaving(true);
-    setSessionError("");
-    try {
-      await submitReview(card.lesson.id, { [card.question.id]: submittedAnswer }, result);
-      if (card.mode === "free") {
-        setSessionLessonIds((current) => current.slice(1));
-        setAnswer("");
-        setSelectedChoice("");
-        setRevealed(false);
-        setMcqFeedback(null);
-        setPendingMcqSubmission(null);
-      }
-      return true;
-    } catch (caught) {
-      setSessionError(caught instanceof Error ? caught.message : String(caught));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function chooseMcqOption(option: string): void {
-    if (card?.mode !== "mcq" || saving || mcqFeedback) return;
-
-    setSelectedChoice(option);
-    setRevealed(true);
-    const result = scorePracticeResult(option, card.question.expectedAnswer);
-    setPendingMcqSubmission({ answer: option, result });
-    setMcqFeedback(result === "understood" ? "correct" : "wrong");
-    setSessionError("");
-  }
-
-  async function advanceMcqCard(): Promise<void> {
-    if (card?.mode !== "mcq" || !pendingMcqSubmission || saving) return;
-
-    const saved = await savePracticeResult(
-      pendingMcqSubmission.result,
-      pendingMcqSubmission.answer,
-    );
-    if (!saved) return;
-
-    setSessionLessonIds((current) => current.slice(1));
-    setRevealed(false);
-    setSelectedChoice("");
-    setMcqFeedback(null);
-    setPendingMcqSubmission(null);
-  }
+  const practice = usePracticeCard(card, submitReview, () =>
+    setSessionLessonIds((current) => current.slice(1)),
+  );
 
   if (!data) {
     return (
@@ -189,7 +109,7 @@ export function PracticePage() {
         sessionTotal={sessionTotal}
         onPracticeAgain={() => {
           setMode("mixed");
-          setSessionLessonIds([]);
+          startNewSession();
         }}
       />
     );
@@ -233,19 +153,8 @@ export function PracticePage() {
       <div className="space-y-6">
         <PracticePromptCard
           card={card}
-          progress={progress}
-          sessionTotal={sessionTotal}
-          answer={answer}
-          selectedChoice={selectedChoice}
-          revealed={revealed}
-          mcqFeedback={mcqFeedback}
-          saving={saving}
-          sessionError={sessionError}
-          onAnswerChange={setAnswer}
-          onReveal={() => setRevealed(true)}
-          onSelectChoice={chooseMcqOption}
-          onSaveUnderstanding={(result) => void savePracticeResult(result, answer)}
-          onAdvanceMcq={advanceMcqCard}
+          progress={{ current: progress, total: sessionTotal }}
+          practice={practice}
         />
 
         <PracticeRelatedLessons

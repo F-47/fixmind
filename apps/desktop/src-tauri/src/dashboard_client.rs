@@ -18,7 +18,7 @@ fn dashboard_ready() -> bool {
 }
 
 fn is_fixmind_health_body(body: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(&body)
+    serde_json::from_str::<serde_json::Value>(body)
         .ok()
         .and_then(|value| value.get("service")?.as_str().map(str::to_owned))
         .as_deref()
@@ -94,24 +94,37 @@ fn response_body(response: &str) -> Option<String> {
     Some(body.to_string())
 }
 
-fn decode_chunked_body(mut encoded: &str) -> Option<String> {
-    let mut decoded = String::new();
+fn decode_chunked_body(encoded: &str) -> Option<String> {
+    let mut remaining = encoded.as_bytes();
+    let mut decoded = Vec::new();
     loop {
-        let (size_line, remainder) = encoded.split_once("\r\n")?;
+        let line_end = remaining.windows(2).position(|pair| pair == b"\r\n")?;
+        let size_line = std::str::from_utf8(&remaining[..line_end]).ok()?;
         let size = usize::from_str_radix(size_line.split(';').next()?.trim(), 16).ok()?;
+        remaining = &remaining[line_end + 2..];
         if size == 0 {
-            return Some(decoded);
+            return String::from_utf8(decoded).ok();
         }
-        let chunk = remainder.get(..size)?;
-        decoded.push_str(chunk);
-        encoded = remainder.get(size..)?.strip_prefix("\r\n")?;
+        decoded.extend_from_slice(remaining.get(..size)?);
+        remaining = remaining.get(size..)?.strip_prefix(b"\r\n")?;
     }
+}
+
+// Anything on the port can fake /api/health; only our own sidecar can write its stdout.
+#[cfg(not(debug_assertions))]
+fn dashboard_started() -> bool {
+    crate::dashboard_process::SIDECAR_READY.load(Ordering::Acquire)
+}
+
+#[cfg(debug_assertions)]
+fn dashboard_started() -> bool {
+    dashboard_ready()
 }
 
 pub(crate) fn wait_for_dashboard(timeout: Duration) -> bool {
     let start = Instant::now();
     while start.elapsed() < timeout {
-        if dashboard_ready() {
+        if dashboard_started() {
             return true;
         }
         std::thread::sleep(Duration::from_millis(200));

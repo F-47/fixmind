@@ -2,9 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { HOME_SECTION_IDS } from "@/lib/scroll";
 import { trackUmamiEvent } from "@/lib/umami";
 
-const SECTION_IDS = ["loop", "memory", "features", "tokens", "how"] as const;
 const SCROLL_MILESTONES = [25, 50, 75, 90] as const;
 
 export default function HomeAnalytics() {
@@ -21,7 +21,7 @@ export default function HomeAnalytics() {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue;
           const section = entry.target.id;
-          if (!SECTION_IDS.includes(section as (typeof SECTION_IDS)[number])) {
+          if (!HOME_SECTION_IDS.includes(section as (typeof HOME_SECTION_IDS)[number])) {
             continue;
           }
           if (seenSections.has(section)) continue;
@@ -36,7 +36,7 @@ export default function HomeAnalytics() {
       },
     );
 
-    for (const id of SECTION_IDS) {
+    for (const id of HOME_SECTION_IDS) {
       const section = document.getElementById(id);
       if (section) sectionObserver.observe(section);
     }

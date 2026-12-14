@@ -17,7 +17,7 @@ import {
   validateClients,
   validateScope,
 } from "../cli-utils.js";
-import { readConfig, writeConfig } from "../config.js";
+import { readConfig, setCaptureMode } from "../config.js";
 import { createLessons, pushOnFlush } from "../lessons/index.js";
 import { configureSessionStartHook } from "../session-injection.js";
 import {
@@ -62,35 +62,43 @@ async function runSetup(options: Record<string, string | boolean>): Promise<void
     ? validateCaptureMode(captureModeInput)
     : await chooseCaptureMode(config.captureMode, interactive);
   if (!options["dry-run"] && captureMode !== config.captureMode) {
-    writeConfig({ ...config, captureMode });
+    setCaptureMode(captureMode);
   }
   if (!supplied.length && interactive) {
     note("Pick the AI clients that should receive the MCP server configuration.", "Setup", common);
-    const selected = await multiselect({
-      message: "Clients to configure",
-      options: supportedClientOptions(detected),
-      initialValues: detected,
-      required: false,
-      ...common,
-    });
-    clients = isCancel(selected) ? detected : validateClients(selected);
+    const selected = unwrap(
+      await multiselect({
+        message: "Clients to configure",
+        options: supportedClientOptions(detected),
+        initialValues: detected,
+        required: false,
+        ...common,
+      }),
+    );
+    clients = validateClients(selected);
   }
 
   if (!suppliedScope && interactive) {
-    const selectedScope = await select({
-      message: "Where should fixmind be configured?",
-      options: [
-        {
-          value: "user",
-          label: "This device",
-          hint: "Available in every project (~/.claude, ~/.cursor, ...)",
-        },
-        { value: "project", label: "This project only", hint: `Stored inside ${projectDirectory}` },
-      ],
-      initialValue: "user",
-      ...common,
-    });
-    scope = isCancel(selectedScope) ? "user" : (selectedScope as SetupScope);
+    const selectedScope = unwrap(
+      await select({
+        message: "Where should fixmind be configured?",
+        options: [
+          {
+            value: "user",
+            label: "This device",
+            hint: "Available in every project (~/.claude, ~/.cursor, ...)",
+          },
+          {
+            value: "project",
+            label: "This project only",
+            hint: `Stored inside ${projectDirectory}`,
+          },
+        ],
+        initialValue: "user",
+        ...common,
+      }),
+    );
+    scope = selectedScope as SetupScope;
   }
 
   if (clients.length === 0) {
@@ -102,6 +110,7 @@ async function runSetup(options: Record<string, string | boolean>): Promise<void
   const dryRun = Boolean(options["dry-run"]);
   const setupOptions = { clients, scope, projectDirectory, dryRun };
   const results = configureClients(setupOptions);
+  if (results.some((result) => result.status === "failed")) process.exitCode = 1;
   const instructions = configureInstructions(setupOptions);
   const permissions = configurePermissions(setupOptions);
   logSetupResults(
@@ -243,7 +252,7 @@ async function handleSetupNextAction(options: Record<string, string | boolean>):
   const { startDashboard } = await import("../dashboard.js");
   try {
     const handle = await startDashboard({ port: optionalPort(options.port), open: true });
-    console.log(`Fixmind dashboard: ${handle.url}`);
+    console.log(`Fixmind dashboard: ${handle.openUrl}`);
     console.log("Press Ctrl+C to stop.");
   } catch (error) {
     if (isAddressInUseError(error)) {

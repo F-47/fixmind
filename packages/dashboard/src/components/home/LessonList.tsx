@@ -7,10 +7,9 @@ interface Props {
   query: string;
   page: number;
   totalPages: number;
-  onPrev(): void;
-  onNext(): void;
+  onPageChange(page: number): void;
   onOpen(lesson: DashboardLesson, review: boolean): void;
-  onDelete(lessonId: string): void;
+  onDelete(lessonId: string): Promise<void>;
 }
 
 export function LessonList({
@@ -18,8 +17,7 @@ export function LessonList({
   query,
   page,
   totalPages,
-  onPrev,
-  onNext,
+  onPageChange,
   onOpen,
   onDelete,
 }: Props) {
@@ -48,7 +46,7 @@ export function LessonList({
           <button
             type="button"
             className="cursor-pointer border-0 bg-transparent p-0 hover:text-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-muted"
-            onClick={onPrev}
+            onClick={() => onPageChange(page - 1)}
             disabled={page === 1}
           >
             &larr; Prev
@@ -59,7 +57,7 @@ export function LessonList({
           <button
             type="button"
             className="cursor-pointer border-0 bg-transparent p-0 hover:text-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-muted"
-            onClick={onNext}
+            onClick={() => onPageChange(page + 1)}
             disabled={page === totalPages}
           >
             Next &rarr;

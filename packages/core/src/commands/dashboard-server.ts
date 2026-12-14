@@ -12,7 +12,7 @@ export const dashboardCommand: CommandDefinition = {
         port: optionalPort(options.port),
         open: !options["no-open"],
       });
-      console.log(`Fixmind dashboard: ${handle.url}`);
+      console.log(`Fixmind dashboard: ${handle.openUrl}`);
       console.log("Press Ctrl+C to stop.");
     } catch (error) {
       if (isAddressInUseError(error)) {

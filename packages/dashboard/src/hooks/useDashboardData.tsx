@@ -19,6 +19,7 @@ import {
 import type { DashboardData, SyncMeta, Understanding } from "@/lib/types";
 
 function syncMetaFromError(caught: unknown, previous?: SyncMeta | null): SyncMeta {
+  const message = caught instanceof Error ? caught.message : String(caught);
   return {
     loggedIn: previous?.loggedIn ?? false,
     syncEnabled: false,
@@ -28,8 +29,13 @@ function syncMetaFromError(caught: unknown, previous?: SyncMeta | null): SyncMet
     lastPulledAt: previous?.lastPulledAt,
     lastSuccessfulSyncAt: previous?.lastSuccessfulSyncAt,
     pendingPushCount: previous?.pendingPushCount ?? 0,
-    conflictCount: previous?.conflictCount ?? 0,
-    lastSyncError: caught instanceof Error ? caught.message : String(caught),
+    lastSyncError: message,
+    health: {
+      state: "unavailable",
+      reason: message,
+      nextAction:
+        "Use Retry status to check this device again after the local Fixmind service is reachable.",
+    },
   };
 }
 
@@ -59,19 +65,23 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState(false);
   const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
   const savedTimerRef = useRef<number | null>(null);
+  const latestLoadRef = useRef(0);
 
   const loadDashboardData = useCallback(async (): Promise<void> => {
-    setError("");
+    const load = ++latestLoadRef.current;
     try {
-      setData(await loadDashboard());
+      const loaded = await loadDashboard();
+      if (load !== latestLoadRef.current) return;
+      setData(loaded);
+      setError("");
     } catch (caught) {
+      if (load !== latestLoadRef.current) return;
       setError(caught instanceof Error ? caught.message : String(caught));
     }
   }, []);
 
   const refreshDashboard = useCallback(async (): Promise<boolean> => {
     setRefreshing(true);
-    setError("");
     let synced = false;
     try {
       const status = await syncStatus();
@@ -82,7 +92,6 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
         synced = true;
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
       setSyncMeta((previous) => syncMetaFromError(caught, previous));
     }
     try {
@@ -124,10 +133,7 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     syncStatus()
       .then(setSyncMeta)
-      .catch((caught) => {
-        setError(caught instanceof Error ? caught.message : String(caught));
-        setSyncMeta((previous) => syncMetaFromError(caught, previous));
-      });
+      .catch((caught) => setSyncMeta((previous) => syncMetaFromError(caught, previous)));
     return () => {
       if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
     };

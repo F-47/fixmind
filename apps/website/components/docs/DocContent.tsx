@@ -90,14 +90,7 @@ export function DocContent({ content, onNavigate, highlightQuery, currentDocId }
                     to: docLink.docId,
                     section: docLink.hash ? docLink.hash.slice(1) : "top",
                   });
-                  onNavigate(`/docs/${docLink.docId}`);
-                  if (docLink.hash) {
-                    window.setTimeout(() => {
-                      document
-                        .getElementById(docLink.hash.slice(1))
-                        ?.scrollIntoView({ block: "start" });
-                    }, 0);
-                  }
+                  onNavigate(`/docs/${docLink.docId}${docLink.hash}`);
                 }}
                 className="text-accent underline decoration-accent/30 decoration-1 underline-offset-4 transition-colors hover:decoration-accent"
                 {...props}

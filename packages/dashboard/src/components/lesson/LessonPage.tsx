@@ -1,60 +1,25 @@
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { LessonCodeSection } from "@/components/lesson/LessonCodeSection";
 import { LessonHeader } from "@/components/lesson/LessonHeader";
 import { LessonQuestionsSection } from "@/components/lesson/LessonQuestionsSection";
-import { LessonRecallBlock, type SelfCheck } from "@/components/lesson/LessonRecallBlock";
+import { LessonRecallBlock } from "@/components/lesson/LessonRecallBlock";
 import { lessonSectionHeading, lessonTagClass } from "@/components/lesson/lessonStyles";
 import { MarkdownText } from "@/components/shared/MarkdownText";
+import { useLessonReviewForm } from "@/hooks/useLessonReviewForm";
 import type { DashboardLesson, Understanding } from "@/lib/types";
 
 interface Props {
-  lesson: DashboardLesson | null;
+  lesson: DashboardLesson;
   reviewMode: boolean;
   onBack(): void;
   onStartReview(): void;
   onSave(answers: Record<string, string>, understanding: Understanding): Promise<void>;
-  onDelete(id: string): void;
+  onDelete(id: string): Promise<void>;
 }
 
 export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, onDelete }: Props) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [understanding, setUnderstanding] = useState<Understanding | "">("");
-  const [error, setError] = useState("");
-  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [selfChecks, setSelfChecks] = useState<Record<string, SelfCheck>>({});
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: lesson and mode changes start a fresh review form
-  useEffect(() => {
-    setAnswers({});
-    setUnderstanding("");
-    setError("");
-    setRevealed({});
-    setSelfChecks({});
-  }, [lesson?.id, reviewMode]);
-
-  if (!lesson) {
-    return (
-      <section className="py-8 text-ink">
-        <h1 className="mt-6 font-serif text-3xl font-bold tracking-tight">Lesson not found</h1>
-        <p className="mt-3 max-w-xl text-base leading-relaxed text-muted">
-          The lesson may have been deleted, or the link no longer points to a valid id.
-        </p>
-      </section>
-    );
-  }
-
-  async function submit() {
-    if (!understanding) {
-      setError("Choose how well you understand the lesson.");
-      return;
-    }
-    try {
-      await onSave(answers, understanding);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    }
-  }
+  const form = useLessonReviewForm(`${lesson.id}:${reviewMode}`, onSave);
 
   return (
     <section className="text-ink">
@@ -84,17 +49,12 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           prompt="Before reading on: why did this happen? Explain the underlying mechanism in your own words, not just the symptom."
           referenceText={`${lesson.mistake} ${lesson.conceptExplanation ?? ""} ${lesson.rootCause}`}
           reviewMode={reviewMode}
-          answer={answers.__rootCause ?? ""}
-          onAnswerChange={(value) => setAnswers((prev) => ({ ...prev, __rootCause: value }))}
-          revealed={Boolean(revealed.__rootCause)}
-          onToggleReveal={() =>
-            setRevealed((prev) => ({
-              ...prev,
-              __rootCause: !prev.__rootCause,
-            }))
-          }
-          check={selfChecks.__rootCause}
-          onCheck={(value) => setSelfChecks((prev) => ({ ...prev, __rootCause: value }))}
+          answer={form.answer("__rootCause")}
+          onAnswerChange={(value) => form.setAnswer("__rootCause", value)}
+          revealed={form.isRevealed("__rootCause")}
+          onToggleReveal={() => form.toggleReveal("__rootCause")}
+          check={form.selfCheck("__rootCause")}
+          onCheck={(value) => form.setSelfCheck("__rootCause", value)}
           reveal={
             <div className="grid gap-5">
               <LabeledProse label="The mistake">{lesson.mistake}</LabeledProse>
@@ -108,7 +68,7 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           }
         />
 
-        {reviewMode && !revealed.__rootCause ? (
+        {reviewMode && !form.isRevealed("__rootCause") ? (
           <p className="mt-8 border-t border-line pt-6 text-sm leading-relaxed text-muted">
             The fix, how to spot this bug, and where else it bites appear once you reveal the answer
             above.
@@ -139,12 +99,12 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
           prompt="Before reading on: in what situation would this lesson's advice be wrong or unnecessary?"
           referenceText={lesson.whenNotApplicable ?? "Not captured for this lesson."}
           reviewMode={reviewMode}
-          answer={answers.__scope ?? ""}
-          onAnswerChange={(value) => setAnswers((prev) => ({ ...prev, __scope: value }))}
-          revealed={Boolean(revealed.__scope)}
-          onToggleReveal={() => setRevealed((prev) => ({ ...prev, __scope: !prev.__scope }))}
-          check={selfChecks.__scope}
-          onCheck={(value) => setSelfChecks((prev) => ({ ...prev, __scope: value }))}
+          answer={form.answer("__scope")}
+          onAnswerChange={(value) => form.setAnswer("__scope", value)}
+          revealed={form.isRevealed("__scope")}
+          onToggleReveal={() => form.toggleReveal("__scope")}
+          check={form.selfCheck("__scope")}
+          onCheck={(value) => form.setSelfCheck("__scope", value)}
           reveal={
             lesson.whenNotApplicable ? (
               <MarkdownText className="text-base leading-relaxed">
@@ -159,18 +119,9 @@ export function LessonPage({ lesson, reviewMode, onBack, onStartReview, onSave, 
         <LessonQuestionsSection
           lesson={lesson}
           reviewMode={reviewMode}
-          answers={answers}
-          setAnswers={setAnswers}
-          understanding={understanding}
-          setUnderstanding={setUnderstanding}
-          error={error}
-          onSave={submit}
+          form={form}
           onStartReview={onStartReview}
           onDelete={() => onDelete(lesson.id)}
-          revealed={revealed}
-          setRevealed={setRevealed}
-          selfChecks={selfChecks}
-          setSelfChecks={setSelfChecks}
         />
 
         <ProjectDetails lesson={lesson} />

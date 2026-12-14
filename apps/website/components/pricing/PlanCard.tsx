@@ -23,14 +23,18 @@ export function PlanCard({
   plan,
   active,
   session,
+  planUnknown,
+  checkoutUrl,
   onJoinWaitlist,
 }: {
   plan: Plan;
   active: boolean;
   session: Session | null | undefined;
+  planUnknown: boolean;
+  checkoutUrl: string | undefined;
   onJoinWaitlist: (plan: string) => void;
 }) {
-  const checkoutReady = Boolean(plan.checkoutUrl);
+  const checkoutReady = Boolean(checkoutUrl);
   return (
     <div
       className={cn(
@@ -110,9 +114,13 @@ export function PlanCard({
           >
             Sign in to subscribe
           </Link>
+        ) : plan.cta === "checkout" && planUnknown ? (
+          <div className="rounded-md border border-line px-3 py-2 text-center text-sm text-muted">
+            Couldn't check your plan. Refresh to try again.
+          </div>
         ) : plan.cta === "checkout" && checkoutReady ? (
           <a
-            href={plan.checkoutUrl}
+            href={checkoutUrl}
             data-polar-checkout
             data-polar-checkout-theme="dark"
             data-umami-event="pricing_checkout_click"

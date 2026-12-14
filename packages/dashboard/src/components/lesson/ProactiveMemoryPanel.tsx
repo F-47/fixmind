@@ -10,8 +10,6 @@ interface Props {
 }
 
 export function ProactiveMemoryPanel({ matches, onDismiss, onOpenLesson }: Props) {
-  if (matches.length === 0) return null;
-
   return (
     <details className="mb-8 group rounded-3xl border border-warn/20 bg-warn/6 shadow-[0_24px_80px_-56px_rgba(0,0,0,0.45)]">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5">

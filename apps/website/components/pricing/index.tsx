@@ -85,9 +85,8 @@ export default function Pricing() {
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [waitlistPlan, setWaitlistPlan] = useState<string | null>(null);
 
-  const activePlan = isEntitlementActive(entitlement)
-    ? (entitlement.plan?.toLowerCase() ?? null)
-    : null;
+  const activePlan = isEntitlementActive(entitlement) ? entitlement.plan.toLowerCase() : null;
+  const checkoutEmail = session?.user.email;
   const selectedPlan = activePlan === "pro" ? "Pro" : null;
 
   useEffect(() => {
@@ -95,7 +94,7 @@ export default function Pricing() {
   }, []);
 
   useEffect(() => {
-    if (!checkoutId || !session || activePlan === "pro") {
+    if (!checkoutId || !sessionUserId || activePlan === "pro") {
       if (activePlan === "pro") setCheckoutPending(false);
       return;
     }
@@ -105,9 +104,7 @@ export default function Pricing() {
 
     async function pollEntitlement(attempt = 1): Promise<void> {
       const result = await refetchEntitlement();
-      const nextPlan = isEntitlementActive(result.data)
-        ? (result.data.plan?.toLowerCase() ?? null)
-        : null;
+      const nextPlan = isEntitlementActive(result.data) ? result.data.plan.toLowerCase() : null;
 
       if (cancelled || nextPlan === "pro") {
         if (!cancelled) setCheckoutPending(false);
@@ -128,7 +125,7 @@ export default function Pricing() {
     return () => {
       cancelled = true;
     };
-  }, [activePlan, checkoutId, refetchEntitlement, session]);
+  }, [activePlan, checkoutId, refetchEntitlement, sessionUserId]);
 
   useEffect(() => {
     if (checkoutPending || !checkoutId || activePlan !== "pro") return;
@@ -137,8 +134,9 @@ export default function Pricing() {
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }, [activePlan, checkoutId, checkoutPending]);
 
-  const checkoutStatus =
-    checkoutId && activePlan === "pro"
+  const checkoutStatus = !sessionUserId
+    ? null
+    : checkoutId && activePlan === "pro"
       ? "active"
       : checkoutId && checkoutPending
         ? "pending"
@@ -178,6 +176,8 @@ export default function Pricing() {
                 plan={plan}
                 active={selectedPlan === plan.name}
                 session={session}
+                planUnknown={entitlementQuery.isError}
+                checkoutUrl={withCustomerEmail(plan.checkoutUrl, checkoutEmail)}
                 onJoinWaitlist={setWaitlistPlan}
               />
             ))}
@@ -213,13 +213,20 @@ export default function Pricing() {
   );
 }
 
+function withCustomerEmail(url: string | undefined, email: string | undefined): string | undefined {
+  if (!url || !email) return url;
+  const checkout = new URL(url);
+  checkout.searchParams.set("customer_email", email);
+  return checkout.toString();
+}
+
 function CheckoutStatus({ status }: { status: "active" | "pending" | "delayed" }) {
   const copy =
     status === "active"
       ? "Checkout complete. Your Pro plan should now be active."
       : status === "pending"
         ? "Checkout finished. Waiting for the account record to refresh."
-        : "Checkout link was opened. Refreshing your plan in the background.";
+        : "Checkout finished, but your plan isn't active yet. Refresh the page in a minute, or contact support if it stays inactive.";
 
   return (
     <p className="mx-auto mt-4 max-w-2xl rounded-md border border-accent/30 bg-accent/10 px-4 py-2 font-mono text-xs text-accent">

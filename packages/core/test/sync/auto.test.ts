@@ -182,7 +182,7 @@ test("auto-push warns instead of throwing when the sync config is unreadable", a
 test("auto-sync stays quiet when the session has expired", async () => {
   await entitledMachine(
     (backend) => {
-      backend.verifySession = async () => {
+      backend.refreshSession = async () => {
         throw new Error("Sync auth error: Invalid Refresh Token: Refresh Token Not Found");
       };
     },
@@ -206,7 +206,7 @@ test("auto-sync stays quiet when the subscription is no longer active", async ()
 test("auto-sync warns when the session check hits a network or server error", async () => {
   await entitledMachine(
     (backend) => {
-      backend.verifySession = async () => {
+      backend.refreshSession = async () => {
         throw new Error("Sync auth error: fetch failed");
       };
     },

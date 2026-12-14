@@ -53,7 +53,6 @@ function mergeRanges(ranges: [number, number][]): [number, number][] {
   return merged;
 }
 
-/** Character ranges within `a` and `b` that differ, aligned at word boundaries. */
 function tokenDiffRanges(
   a: string,
   b: string,

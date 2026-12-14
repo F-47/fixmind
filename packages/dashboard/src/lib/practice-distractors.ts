@@ -1,11 +1,10 @@
-import { normalizeOption, overlapCount, significantWords } from "./practice-text";
+import { normalizeText, overlapCount, significantWords } from "./practice-text";
 import type { DashboardLesson } from "./types";
 
 export interface ScoredDistractor {
   candidate: DashboardLesson;
   answer: string;
   score: number;
-  reasons: string[];
 }
 
 export function scoreDistractorCandidates(
@@ -13,7 +12,7 @@ export function scoreDistractorCandidates(
   lesson: DashboardLesson,
   lessons: DashboardLesson[],
 ): ScoredDistractor[] {
-  const correct = normalizeOption(correctAnswer);
+  const correct = normalizeText(correctAnswer);
   const correctWords = significantWords(correctAnswer);
 
   const scored = lessons
@@ -26,7 +25,7 @@ export function scoreDistractorCandidates(
     )
     .filter(({ answer }) => Boolean(answer))
     .map(({ candidate, answer }) => {
-      const normalized = normalizeOption(answer);
+      const normalized = normalizeText(answer);
       if (!normalized || normalized === correct) return null;
 
       const scoring = scoreLessonAffinity(lesson, candidate);
@@ -37,36 +36,31 @@ export function scoreDistractorCandidates(
         candidate,
         answer: answer.trim(),
         score,
-        reasons: buildDistractorReasons(lesson, candidate, correctAnswer, answer),
       };
     })
     .filter((item): item is ScoredDistractor => item !== null)
     .filter((item, index, items) => {
-      const normalized = normalizeOption(item.answer);
+      const normalized = normalizeText(item.answer);
       return (
-        items.findIndex((candidate) => normalizeOption(candidate.answer) === normalized) === index
+        items.findIndex((candidate) => normalizeText(candidate.answer) === normalized) === index
       );
     });
 
   return scored.sort((a, b) => b.score - a.score || a.answer.localeCompare(b.answer));
 }
 
-function candidateAnswer(lesson: DashboardLesson, fallback: string): string {
-  return (
-    lesson.reviewQuestions[0]?.expectedAnswer?.trim() ||
-    lesson.takeaway?.trim() ||
-    lesson.fixSummary.trim() ||
-    fallback.trim()
-  );
+function candidateAnswer(lesson: DashboardLesson, questionAnswer: string | undefined): string {
+  return questionAnswer?.trim() || lesson.takeaway?.trim() || lesson.fixSummary.trim();
+}
+
+function sameMistakePattern(a: DashboardLesson, b: DashboardLesson): boolean {
+  const pattern = normalizeText(a.mistakePattern ?? "");
+  return pattern !== "" && pattern === normalizeText(b.mistakePattern ?? "");
 }
 
 function scoreLessonAffinity(current: DashboardLesson, candidate: DashboardLesson): number {
   let score = 0;
-  if (
-    normalizeOption(candidate.mistakePattern ?? "") ===
-    normalizeOption(current.mistakePattern ?? "")
-  )
-    score += 60;
+  if (sameMistakePattern(current, candidate)) score += 60;
   score += sharedConcepts(current.concepts, candidate.concepts) * 20;
   if (candidate.tool === current.tool) score += 5;
   score += sharedFileFamilies(current.filesChanged, candidate.filesChanged) * 12;
@@ -97,43 +91,6 @@ function lessonFamilyFromText(value: string): Set<string> {
   const extension = parts.at(-1)?.split(".").at(-1);
   if (extension) family.add(`.${extension}`);
   return family;
-}
-
-function buildDistractorReasons(
-  current: DashboardLesson,
-  candidate: DashboardLesson,
-  correctAnswer: string,
-  candidateAnswerText: string,
-): string[] {
-  const reasons: string[] = [];
-  if (
-    normalizeOption(candidate.mistakePattern ?? "") ===
-    normalizeOption(current.mistakePattern ?? "")
-  ) {
-    reasons.push("same mistakePattern");
-  }
-
-  for (const concept of sharedValues(current.concepts, candidate.concepts)) {
-    reasons.push(`shared concept: ${concept}`);
-  }
-
-  for (const family of sharedFileFamiliesList(current.filesChanged, candidate.filesChanged)) {
-    reasons.push(`shared file family: ${family}`);
-  }
-
-  if (candidate.tool === current.tool) {
-    reasons.push(`same tool: ${candidate.tool}`);
-  }
-
-  const answerOverlap = sharedValues(
-    [...significantWords(correctAnswer)],
-    [...significantWords(candidateAnswerText)],
-  );
-  for (const word of answerOverlap.slice(0, 2)) {
-    reasons.push(`shared answer word: ${word}`);
-  }
-
-  return reasons.length > 0 ? reasons : ["nearby lesson answer"];
 }
 
 function sharedConcepts(left: string[], right: string[]): number {

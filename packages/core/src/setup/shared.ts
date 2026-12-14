@@ -29,10 +29,6 @@ export function formatCommand(command: string, args: string[]): string {
   ].join(" ");
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
 export function isMissingCommandError(error: unknown): boolean {
   if (error == null || typeof error !== "object") return false;
   if ("code" in error && (error as { code?: unknown }).code === "ENOENT") return true;

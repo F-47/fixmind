@@ -4,6 +4,44 @@ All notable changes to the `fixmind` package are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.32]
+
+### Security
+
+- Pulled deletes are checked: a delete from the sync server is applied only if it decrypts with your sync key and names the same lesson, so the server can no longer delete your local lessons. New deletes also seal their time inside the encryption.
+- Opening the login page or the dashboard no longer goes through a shell, so a crafted URL can't run commands, and only `http` and `https` links are opened.
+- `save_lesson` runs git with the target repository's fsmonitor, external diff and textconv commands turned off, and only in the project folder the agent names.
+- Lesson tag links must be `http` or `https`; the dashboard shows any other link as plain text.
+- Logout now also ends the session on the sync server.
+- Desktop: window permissions are granted only to the dashboard's own port, and the app trusts only its own server's ready signal.
+
+- `fixmind dashboard` now protects its data API with a per-run access key, as the desktop app already did. The CLI prints and opens a link that carries the key in the URL fragment, which the browser never sends to the server. The dashboard keeps the key for that tab and sends it with every request. Other programs on your machine can no longer read or change your lessons through the dashboard port. A tab opened without the link shows "Unauthorized", so reopen the dashboard from the link printed in your terminal.
+
+### Changed
+
+- **Sync needs the server update deployed first:** pulls now use a timestamp set by the sync server, so this version can't pull from a server without it.
+- The dashboard opens before the startup sync pull finishes, so a slow network no longer delays it.
+- Sync status in the dashboard and `fixmind sync status` now gives one state with its reason and next step, including why a plan check failed. The always-empty conflict count is gone.
+- `fixmind setup` writes Codex's user-level instructions to `~/.codex/AGENTS.md`, where Codex reads them. Run setup again to move them; the old `~/AGENTS.md` is left in place. Cursor has no user-level rules file, so setup no longer pretends to write one.
+
+### Fixed
+
+- Sync keeps working past the first hour after login: refreshed sign-in tokens are now saved.
+- Edits pushed late by another device, or from a device with a wrong clock, are no longer skipped by pulls.
+- A wrong password at login shows "wrong email or password" instead of creating a new account, and network errors show as themselves.
+- Subscribing turns on auto-sync at the next sync, without logging in again.
+- One lesson that can't be decrypted no longer blocks every later pull; it's skipped and counted.
+- An expired session always says to log in again, including from push and pull.
+- Non-interactive GitHub login no longer exits before the browser returns.
+- Two sync operations in one process no longer run at once, so they can't log each other out.
+- `-h` after a command shows help instead of running the command.
+- Cancelling a setup prompt cancels setup; one client's broken config no longer stops setup for the others; and a broken `config.json` is never overwritten.
+- `fixmind list` shows the full number of lessons asked for when some are superseded.
+- Backups use `VACUUM INTO`, so they're consistent while the database is in use.
+- Dashboard: Practice again starts a real new session, lesson cards can be deleted by keyboard, deleting the last lesson on a page no longer shows an empty page, and reset, export and save failures are shown.
+- Desktop: the app recovers when its dashboard server crashes, Retry can't start two servers, and restarting stops the old server.
+- Saving a lesson no longer fails as a "UI-only change" just because its text uses one styling word in another sense, such as "coding style" or "timestamp suffix style". A lesson is treated as a styling tweak only when it names at least two different styling terms, or one styling term alongside styling code in its examples. Symptoms described as lost, overwritten, wiped, or corrupted data now count as a behavior change.
+
 ## [1.0.31]
 
 ### Security

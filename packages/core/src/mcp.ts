@@ -55,7 +55,14 @@ export const lessonInputSchema = z.object({
     .describe(
       "The calling AI tool's name. Usually omit this — it is detected automatically from the MCP client.",
     ),
-  projectPath: z.string().trim().min(1).optional(),
+  projectPath: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      "RECOMMENDED. Absolute path of the repository you fixed. Fixmind reads its git diff to fill in missing fields and shows the lesson in that project's future sessions.",
+    ),
   title: z.string().trim().min(1),
   originalPrompt: z.string().default(""),
   problem: z
@@ -265,14 +272,15 @@ export function createLearningLessonServer(
       try {
         const candidate = { ...arguments_ };
         candidate.tool ||= server.server.getClientVersion()?.name ?? "unknown-ai-tool";
-        const projectPath = candidate.projectPath ?? process.cwd();
+        const projectPath = candidate.projectPath;
         if (
-          !candidate.sourceDiff ||
-          candidate.filesChanged.length === 0 ||
-          !candidate.mistakePattern ||
-          !candidate.codeExample ||
-          !candidate.concepts ||
-          candidate.concepts.length === 0
+          projectPath &&
+          (!candidate.sourceDiff ||
+            candidate.filesChanged.length === 0 ||
+            !candidate.mistakePattern ||
+            !candidate.codeExample ||
+            !candidate.concepts ||
+            candidate.concepts.length === 0)
         ) {
           const git = readGitContext(projectPath);
           const autofill = buildGitAutofill(git);

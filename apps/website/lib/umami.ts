@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 const UMAMI_SCRIPT_ID = "fixmind-umami-script";
@@ -26,31 +25,27 @@ function isTrackedRoute(pathname: string): boolean {
   );
 }
 
-export default function UmamiTracker() {
-  const pathname = usePathname() ?? "/";
+const BEFORE_SEND_HOOK = "fixmindUmamiBeforeSend";
 
+// Umami sends a pageview with no event name; named events stay allowed on every route.
+function keepTrackedPageviews(_type: string, payload: { name?: string }) {
+  return payload.name || isTrackedRoute(window.location.pathname) ? payload : false;
+}
+
+export default function UmamiTracker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
+    if (document.getElementById(UMAMI_SCRIPT_ID)) return;
 
-    const existingScript = document.getElementById(UMAMI_SCRIPT_ID);
-    if (!isTrackedRoute(pathname)) {
-      existingScript?.remove();
-      return;
-    }
-
-    if (existingScript) return;
-
+    (window as unknown as Record<string, unknown>)[BEFORE_SEND_HOOK] = keepTrackedPageviews;
     const script = document.createElement("script");
     script.id = UMAMI_SCRIPT_ID;
     script.defer = true;
     script.src = UMAMI_SRC;
     script.setAttribute("data-website-id", UMAMI_WEBSITE_ID);
+    script.setAttribute("data-before-send", BEFORE_SEND_HOOK);
     document.head.append(script);
-
-    return () => {
-      script.remove();
-    };
-  }, [pathname]);
+  }, []);
 
   return null;
 }

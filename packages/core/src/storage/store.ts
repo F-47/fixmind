@@ -22,27 +22,42 @@ export interface Tombstone {
   deletedAt: string;
 }
 
-export interface LessonStore {
-  save(input: LessonInput): Lesson;
+export function lessonRank(lesson: Lesson): number {
+  return lesson.reviewCount * 10 + Date.parse(lesson.updatedAt) / 1_000_000_000;
+}
+
+export interface LessonReader {
   get(id: string): Lesson | undefined;
   list(limit?: number): Lesson[];
   topReviewed(limit: number): Lesson[];
   textCandidates(terms: string[]): Lesson[];
   contentVersion(now: Date): string;
-  updatedSince(timestamp: string): Lesson[];
-  upsertFromRemote(lesson: Lesson): void;
-  deleteFromRemote(id: string): void;
-  tombstones(): Tombstone[];
-  clearTombstones(tombstones: Tombstone[]): void;
   search(query: string, options?: { includeSuperseded?: boolean }): Lesson[];
   due(now?: Date): Lesson[];
+  conceptStats(exclude?: (lesson: Lesson) => boolean): ConceptStat[];
+  mistakeStats(exclude?: (lesson: Lesson) => boolean): MistakeStat[];
+}
+
+export interface LocalLessonWriter {
+  save(input: LessonInput): Lesson;
   updateReview(id: string, questions: ReviewQuestion[], understanding: Understanding): Lesson;
   update(id: string, partial: Partial<LessonInput>): Lesson;
   delete(id: string): boolean;
   reset(): void;
   supersede(oldId: string, newId: string, reason?: string): { old: Lesson; new: Lesson };
-  conceptStats(exclude?: (lesson: Lesson) => boolean): ConceptStat[];
-  mistakeStats(exclude?: (lesson: Lesson) => boolean): MistakeStat[];
+}
+
+export interface RemoteLessonApplier {
+  updatedSince(timestamp: string): Lesson[];
+  upsertFromRemote(lesson: Lesson): void;
+  deleteFromRemote(id: string): void;
+  tombstones(): Tombstone[];
+  clearTombstones(tombstones: Tombstone[]): void;
+}
+
+export type SyncedLessonStore = LessonReader & RemoteLessonApplier;
+
+export interface LessonStore extends LessonReader, LocalLessonWriter, RemoteLessonApplier {
   close(): void;
 }
 

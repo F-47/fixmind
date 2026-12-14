@@ -1,14 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
 import { ArrowDownToLine, CheckCircle2, CircleAlert, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { cn } from "@/components/shared/cn";
+import { useModalDialog } from "@/hooks/useModalDialog";
 
 type UpdateState = "idle" | "checking" | "available" | "none" | "error" | "installing";
 
 interface Progress {
   received: number;
   total: number;
+  finished: boolean;
 }
 
 const inTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -25,22 +27,14 @@ function errorMessage(error: string): string {
 function AppUpdateDialog() {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<UpdateState>("idle");
-  const [edition, setEdition] = useState<Update | null>(null);
+  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog(open);
 
   const log = useCallback((message: string) => {
     void invoke("updater_log", { message }).catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (open) {
-      if (!dialogRef.current?.open) dialogRef.current?.showModal();
-    } else {
-      dialogRef.current?.close();
-    }
-  }, [open]);
 
   const runCheck = useCallback(
     async (trigger: string) => {
@@ -49,7 +43,7 @@ function AppUpdateDialog() {
       log(`check started (trigger: ${trigger})`);
       try {
         const result = await check({ timeout: 10_000 });
-        setEdition(result);
+        setAvailableUpdate(result);
         if (result) {
           setState("available");
           log(`check found version ${result.version}`);
@@ -72,24 +66,25 @@ function AppUpdateDialog() {
   }, [open, runCheck, state]);
 
   const runInstall = useCallback(async () => {
-    if (!edition) return;
+    if (!availableUpdate) return;
     setState("installing");
     setProgress(null);
     setFailure(null);
     log("install started");
     try {
-      await edition.downloadAndInstall(
+      await availableUpdate.downloadAndInstall(
         (event: DownloadEvent) => {
           if (event.event === "Started") {
-            setProgress({ received: 0, total: event.data.contentLength ?? 0 });
+            setProgress({ received: 0, total: event.data.contentLength ?? 0, finished: false });
             log(`download started (size: ${event.data.contentLength ?? "unknown"})`);
           } else if (event.event === "Progress") {
             setProgress((previous) =>
               previous
                 ? { ...previous, received: previous.received + event.data.chunkLength }
-                : { received: event.data.chunkLength, total: 0 },
+                : { received: event.data.chunkLength, total: 0, finished: false },
             );
           } else {
+            setProgress((previous) => ({ received: 0, total: 0, ...previous, finished: true }));
             log("download finished, running the installer");
           }
         },
@@ -101,13 +96,13 @@ function AppUpdateDialog() {
       setState("available");
       log(`install failed: ${detail}`);
     }
-  }, [edition, log]);
+  }, [availableUpdate, log]);
 
-  const installed = state === "installing" && progress && progress.total > 0;
-  const percent = Math.min(
-    100,
-    Math.round(((progress?.received ?? 0) / (progress?.total || 1)) * 100),
-  );
+  const showProgressBar = state === "installing" && progress !== null;
+  const percent =
+    progress && progress.total > 0
+      ? Math.min(100, Math.round((progress.received / progress.total) * 100))
+      : null;
 
   if (!inTauri()) return null;
 
@@ -128,7 +123,7 @@ function AppUpdateDialog() {
         ) : (
           <RefreshCw size={12} className={cn(state === "checking" && "animate-spin")} />
         )}
-        {state === "available" && edition ? "Update available" : "Check updates"}
+        {state === "available" && availableUpdate ? "Update available" : "Check updates"}
       </button>
 
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the native dialog already supports keyboard dismissal */}
@@ -147,7 +142,7 @@ function AppUpdateDialog() {
                 App update
               </div>
               <h3 className="mt-1 text-xl font-semibold tracking-tight">
-                {headline(state, edition, percent)}
+                {headline(state, availableUpdate, progress, percent)}
               </h3>
             </div>
             <button
@@ -161,14 +156,17 @@ function AppUpdateDialog() {
           </div>
 
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            {subheadline(state, edition, percent)}
+            {subheadline(state, availableUpdate, progress)}
           </p>
 
-          {installed && (
+          {showProgressBar && (
             <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
               <div
-                className="h-full rounded-full bg-accent transition-[width] duration-200"
-                style={{ width: `${percent}%`, minWidth: "4px" }}
+                className={`h-full rounded-full bg-accent transition-[width] duration-200 ${percent === null && !progress?.finished ? "animate-pulse" : ""}`}
+                style={{
+                  width: `${progress?.finished ? 100 : (percent ?? 100)}%`,
+                  minWidth: "4px",
+                }}
               />
             </div>
           )}
@@ -200,7 +198,7 @@ function AppUpdateDialog() {
                 {state === "checking" ? "Checking" : "Check for updates"}
               </button>
             )}
-            {state === "available" && edition && (
+            {state === "available" && availableUpdate && (
               <button
                 type="button"
                 onClick={() => void runInstall()}
@@ -228,29 +226,40 @@ function AppUpdateDialog() {
   );
 }
 
-function headline(state: UpdateState, edition: Update | null, percent: number): string {
+function headline(
+  state: UpdateState,
+  availableUpdate: Update | null,
+  progress: Progress | null,
+  percent: number | null,
+): string {
   switch (state) {
     case "checking":
       return "Checking for updates";
     case "available":
-      return edition ? `Fixmind ${edition.version} is ready` : "Update available";
+      return availableUpdate ? `Fixmind ${availableUpdate.version} is ready` : "Update available";
     case "none":
       return "You are up to date";
     case "error":
       return "Updates are unavailable";
     case "installing":
-      return percent > 0 ? `Installing ${percent}%` : "Starting the update";
+      if (progress?.finished) return "Installing";
+      if (!progress) return "Starting the update";
+      return percent === null ? "Downloading" : `Downloading ${percent}%`;
     default:
       return "App update";
   }
 }
 
-function subheadline(state: UpdateState, edition: Update | null, percent: number): string {
+function subheadline(
+  state: UpdateState,
+  availableUpdate: Update | null,
+  progress: Progress | null,
+): string {
   switch (state) {
     case "checking":
       return "Fixmind is asking GitHub releases whether a newer desktop build exists.";
     case "available":
-      return edition
+      return availableUpdate
         ? "You can install now and the app restarts by itself, or close this dialog and install later. Lessons and settings are preserved either way."
         : "A newer desktop build is available. Lessons and settings are preserved either way.";
     case "none":
@@ -258,8 +267,9 @@ function subheadline(state: UpdateState, edition: Update | null, percent: number
     case "error":
       return "Fixmind could not complete the update check. The failure is recorded in the desktop log (Open Logs from the startup warnings screen).";
     case "installing":
-      if (percent > 0) return "The new version is downloading and will verify its signature.";
-      return "Download and verification finished; the installer is running. The app restarts when done.";
+      if (progress?.finished)
+        return "Download and verification finished; the installer is running. The app restarts when done.";
+      return "The new version is downloading and will verify its signature.";
     default:
       return "";
   }
