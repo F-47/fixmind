@@ -1,4 +1,3 @@
-import { formatDate } from "./cli-utils.js";
 import type { Lesson } from "./types.js";
 
 const NOT_CAPTURED = "_Not captured._";
@@ -11,11 +10,11 @@ export function lessonToMarkdown(lesson: Lesson): string {
   lines.push(
     [
       `Tool: ${lesson.tool}`,
-      `Created: ${formatDate(lesson.createdAt)}`,
-      `Updated: ${formatDate(lesson.updatedAt)}`,
+      `Created: ${isoDay(lesson.createdAt)}`,
+      `Updated: ${isoDay(lesson.updatedAt)}`,
       `Understanding: ${lesson.understanding}`,
       `Reviews completed: ${lesson.reviewCount}`,
-      `Next review: ${formatDate(lesson.nextReviewAt)}`,
+      `Next review: ${isoDay(lesson.nextReviewAt)}`,
     ].join(" | "),
   );
   lines.push("");
@@ -153,4 +152,8 @@ export function lessonsToAnki(lessons: Lesson[]): string {
   const notes = lessons.flatMap(lessonToAnkiNotes);
   if (notes.length === 0) return "";
   return ["#separator:Tab", "#html:true", ...notes].join("\n");
+}
+
+function isoDay(value: string): string {
+  return new Date(value).toISOString().slice(0, 10);
 }

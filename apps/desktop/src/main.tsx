@@ -39,9 +39,7 @@ function App() {
     try {
       await invoke(action);
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : "That action could not be completed.",
-      );
+      setActionError(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -53,7 +51,7 @@ function App() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Diagnostics could not be copied.");
+      setActionError(error instanceof Error ? error.message : String(error));
     }
   };
 

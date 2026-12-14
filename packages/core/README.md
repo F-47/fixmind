@@ -5,13 +5,13 @@
 
 Fixmind is a local-first CLI and MCP server. It records short learning lessons after meaningful coding fixes, then reuses reviewed lessons as memory when a new task looks familiar. Everything stays on your machine and connects to your AI agents through the Model Context Protocol (MCP).
 
-## What's new in 1.0.31
+## What's new in 1.0.32
 
-- Deleting a lesson now removes it from all your synced devices, and Reset all data in the dashboard clears every synced device too.
-- Edits, reviews, and supersedes sync right away instead of waiting for the next save.
-- Auto-sync warns when it can't reach the sync service instead of skipping silently, and the dashboard starts even when the sync config is unreadable.
-- `fixmind edit` refuses edits that would leave a required field empty.
-- Security: `cross-spawn` is updated to fix command-injection issues on Windows.
+- Security: the sync server can no longer delete your local lessons, login and dashboard links open without a shell, `save_lesson` can't run commands configured in a project's git settings, and logout ends the server session.
+- Sync keeps working past the first hour after login, and late edits from your other devices are no longer missed.
+- A wrong password at login shows an error instead of creating a new account, and subscribing turns auto-sync on without logging in again.
+- Sync status explains what's wrong and what to do next, in the dashboard and in `fixmind sync status`.
+- `fixmind setup` writes Codex's user-level instructions to `~/.codex/AGENTS.md`, and `-h` shows help instead of running a command.
 
 ## Features
 

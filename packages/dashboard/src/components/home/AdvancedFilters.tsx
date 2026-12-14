@@ -2,44 +2,24 @@ import { ChevronDown } from "lucide-react";
 import { type Dispatch, type SetStateAction, useId } from "react";
 import { cn } from "@/components/shared/cn";
 import { SelectInput } from "@/components/shared/SelectInput";
-import type {
-  DateFilter,
-  LessonFilterState,
-  LessonStatusFilter,
-  UnderstandingFilter,
+import {
+  type DateFilter,
+  hasActiveAdvancedFilters,
+  type LessonFilterState,
+  type LessonStatusFilter,
+  type UnderstandingFilter,
 } from "@/lib/lesson-filters";
 
 interface Props {
   state: LessonFilterState;
   setState: Dispatch<SetStateAction<LessonFilterState>>;
-  modelOptions: FilterOption[];
-  conceptOptions: string[];
-  patternOptions: string[];
-  fileOptions: string[];
+  options: { models: FilterOption[]; concepts: string[]; patterns: string[]; files: string[] };
   open: boolean;
   onToggleOpen(open: boolean): void;
 }
 
-export function AdvancedFilters({
-  state,
-  setState,
-  modelOptions,
-  conceptOptions,
-  patternOptions,
-  fileOptions,
-  open,
-  onToggleOpen,
-}: Props) {
-  const hasActiveFilters = Boolean(
-    state.understanding !== "all" ||
-      state.status !== "all" ||
-      state.client !== "all" ||
-      state.concept ||
-      state.pattern ||
-      state.file ||
-      state.date !== "all" ||
-      state.learningState !== "all",
-  );
+export function AdvancedFilters({ state, setState, options, open, onToggleOpen }: Props) {
+  const hasActiveFilters = hasActiveAdvancedFilters(state);
 
   return (
     <details
@@ -64,7 +44,7 @@ export function AdvancedFilters({
           label="Model"
           value={state.client}
           onChange={(value) => setState((prev) => ({ ...prev, client: value }))}
-          options={modelOptions}
+          options={options.models}
         />
         <FilterSelect
           label="Learning state"
@@ -127,7 +107,7 @@ export function AdvancedFilters({
           value={state.concept}
           placeholder="hydration timing, null guard..."
           listId="concept-options"
-          options={conceptOptions}
+          options={options.concepts}
           onChange={(value) => setState((prev) => ({ ...prev, concept: value }))}
         />
         <FieldInput
@@ -135,7 +115,7 @@ export function AdvancedFilters({
           value={state.pattern}
           placeholder="stale closure, async timing..."
           listId="pattern-options"
-          options={patternOptions}
+          options={options.patterns}
           onChange={(value) => setState((prev) => ({ ...prev, pattern: value }))}
         />
         <FieldInput
@@ -143,23 +123,23 @@ export function AdvancedFilters({
           value={state.file}
           placeholder="app.tsx, storage.ts..."
           listId="file-options"
-          options={fileOptions}
+          options={options.files}
           onChange={(value) => setState((prev) => ({ ...prev, file: value }))}
         />
       </div>
 
       <datalist id="concept-options">
-        {conceptOptions.map((option) => (
+        {options.concepts.map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>
       <datalist id="pattern-options">
-        {patternOptions.map((option) => (
+        {options.patterns.map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>
       <datalist id="file-options">
-        {fileOptions.map((option) => (
+        {options.files.map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>

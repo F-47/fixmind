@@ -56,6 +56,7 @@ async function printSyncStatus(engine: ReturnType<typeof createSyncEngine>): Pro
   }
   console.log(`Last push: ${status.lastPushedAt ?? "never"}`);
   console.log(`Last pull: ${status.lastPulledAt ?? "never"}`);
+  if (status.health.reason) console.log(`Issue: ${status.health.reason}`);
 }
 
 async function pushSync(engine: ReturnType<typeof createSyncEngine>): Promise<void> {
@@ -68,7 +69,7 @@ async function pullSync(engine: ReturnType<typeof createSyncEngine>): Promise<vo
   console.log(`Pulled ${result.pulled} change(s), applied ${result.applied} update(s) locally.`);
   if (result.skipped > 0) {
     console.warn(
-      `Skipped ${result.skipped} synced lesson(s) with an unexpected format. Update Fixmind on every device and pull again.`,
+      `Skipped ${result.skipped} synced lesson(s) that could not be read: they were saved by a newer Fixmind or with another passphrase. Update Fixmind on every device and pull again.`,
     );
   }
 }

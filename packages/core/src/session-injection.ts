@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { commandExists, type SetupScope } from "./setup/index.js";
-import type { LessonStore } from "./storage/index.js";
+import { type LessonReader, lessonRank } from "./storage/index.js";
 import type { Lesson } from "./types.js";
 import { isRecord } from "./utils.js";
 
@@ -28,12 +28,8 @@ function projectMatches(
   return lessonPath === cwd || lessonPath.startsWith(`${cwd}/`);
 }
 
-function lessonRank(lesson: Lesson): number {
-  return lesson.reviewCount * 10 + Date.parse(lesson.updatedAt) / 1_000_000_000;
-}
-
 export function selectInjectionLessons(
-  store: LessonStore,
+  store: LessonReader,
   options: InjectionOptions = {},
 ): Lesson[] {
   const limit = Math.max(1, options.limit ?? 5);

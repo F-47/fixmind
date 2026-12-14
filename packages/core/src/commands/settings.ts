@@ -1,7 +1,6 @@
 import { stdin, stdout } from "node:process";
-import { isCancel } from "@clack/prompts";
-import { common, optionString, select } from "../cli-utils.js";
-import { readConfig, writeConfig } from "../config.js";
+import { common, optionString, select, unwrap } from "../cli-utils.js";
+import { readConfig, setCaptureMode } from "../config.js";
 import { initializeDataDirectory } from "../storage/index.js";
 import type { CommandDefinition } from "./registry.js";
 
@@ -20,8 +19,7 @@ async function runSettings(options: Record<string, string | boolean>): Promise<v
   const captureMode = captureModeInput
     ? validateCaptureMode(captureModeInput)
     : await chooseCaptureMode(current.captureMode, interactive);
-  const next = { ...current, captureMode };
-  writeConfig(next);
+  setCaptureMode(captureMode);
   console.log(`Capture mode set to ${captureMode}.`);
   console.log(
     captureMode === "balanced"
@@ -53,7 +51,7 @@ export async function chooseCaptureMode(
     initialValue: current,
     ...common,
   });
-  return isCancel(selected) ? current : (selected as "strict" | "balanced");
+  return unwrap(selected) as "strict" | "balanced";
 }
 
 export function validateCaptureMode(value: string): "strict" | "balanced" {

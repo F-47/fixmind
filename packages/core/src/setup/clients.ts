@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isRecord } from "../utils.js";
 import {
   commandExists,
   formatCommand,
   isMissingCommandError,
-  isRecord,
   resolveScopeDirectory,
   runCommand,
 } from "./shared.js";
@@ -47,6 +47,18 @@ export function configureClients(options: SetupOptions): SetupResult[] {
   const run = options.run ?? runCommand;
   const serverCommand = mcpServerCommand(platform);
   return options.clients.map((client) => {
+    try {
+      return configureClient(client);
+    } catch (error) {
+      return {
+        client,
+        status: "failed" as const,
+        detail: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
+
+  function configureClient(client: SupportedClient): SetupResult {
     if (client === "cursor") {
       return configureCursor(
         homeDirectory,
@@ -68,7 +80,7 @@ export function configureClients(options: SetupOptions): SetupResult[] {
       );
     }
     return configureCliClient(client, serverCommand, Boolean(options.dryRun), run, scope);
-  });
+  }
 }
 
 export function genericMcpConfiguration(
@@ -111,8 +123,6 @@ function configureCliClient(
     // The client reports a non-zero status when the named server is absent.
   }
 
-  // The Codex CLI has no project-scope flag for `mcp add`, so a project-scoped
-  // request still registers the server globally; the detail message says so.
   const addArgs =
     client === "claude"
       ? ["mcp", "add", "--scope", scope, "fixmind", "--", server.command, ...server.args]
@@ -256,9 +266,6 @@ function vscodeUserProfileDirectory(
   return path.join(homeDirectory, ".config", "Code", "User");
 }
 
-// OpenCode, VS Code, Copilot CLI, and Pi do not expose an `mcp add`-style CLI,
-// so setup writes a fixmind entry into their JSON config files while keeping
-// any other servers and settings already present.
 function configureJsonFileClient(
   client: JsonFileClient,
   homeDirectory: string,
@@ -273,13 +280,13 @@ function configureJsonFileClient(
   const filePath = path.join(directory, spec.fileName);
   let config: Record<string, unknown> = {};
   if (fs.existsSync(filePath)) {
+    const raw = fs.readFileSync(filePath, "utf8");
+    if (hasJsonComments(raw)) {
+      throw new Error(
+        `${filePath} contains JSON comments, which fixmind setup cannot rewrite safely. Remove the comments or add the fixmind server entry by hand.`,
+      );
+    }
     try {
-      const raw = fs.readFileSync(filePath, "utf8");
-      if (hasJsonComments(raw)) {
-        throw new Error(
-          `${filePath} contains JSON comments, which fixmind setup cannot rewrite safely. Remove the comments or add the fixmind server entry by hand.`,
-        );
-      }
       config = JSON.parse(raw) as Record<string, unknown>;
     } catch (error) {
       throw new Error(

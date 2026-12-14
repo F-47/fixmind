@@ -4,12 +4,12 @@ import { LessonDeleteControl } from "@/components/lesson/LessonDeleteControl";
 import {
   LessonExplanationCoverageHint,
   LessonSelfCheckButtons,
-  type SelfCheck,
 } from "@/components/lesson/LessonRecallBlock";
 import { lessonSectionHeading } from "@/components/lesson/lessonStyles";
 import { cn } from "@/components/shared/cn";
 import { MarkdownText } from "@/components/shared/MarkdownText";
 import { SelectInput } from "@/components/shared/SelectInput";
+import type { LessonReviewForm } from "@/hooks/useLessonReviewForm";
 import type { DashboardLesson, Understanding } from "@/lib/types";
 
 const REVIEW_RESULT_OPTIONS = [
@@ -21,43 +21,17 @@ const REVIEW_RESULT_OPTIONS = [
 interface Props {
   lesson: DashboardLesson;
   reviewMode: boolean;
-  answers: Record<string, string>;
-  setAnswers(
-    value: Record<string, string> | ((prev: Record<string, string>) => Record<string, string>),
-  ): void;
-  understanding: Understanding | "";
-  setUnderstanding(value: Understanding | ""): void;
-  error: string;
-  onSave(): Promise<void>;
+  form: LessonReviewForm;
   onStartReview(): void;
-  onDelete(): void;
-  revealed: Record<string, boolean>;
-  setRevealed(
-    value: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
-  ): void;
-  selfChecks: Record<string, SelfCheck>;
-  setSelfChecks(
-    value:
-      | Record<string, SelfCheck>
-      | ((prev: Record<string, SelfCheck>) => Record<string, SelfCheck>),
-  ): void;
+  onDelete(): Promise<void>;
 }
 
 export function LessonQuestionsSection({
   lesson,
   reviewMode,
-  answers,
-  setAnswers,
-  understanding,
-  setUnderstanding,
-  error,
-  onSave,
+  form,
   onStartReview,
   onDelete,
-  revealed,
-  setRevealed,
-  selfChecks,
-  setSelfChecks,
 }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -67,7 +41,7 @@ export function LessonQuestionsSection({
   }, [lesson.id, reviewMode]);
 
   const totalQuestions = lesson.reviewQuestions.length;
-  const checkedCount = lesson.reviewQuestions.filter((q) => selfChecks[q.id]).length;
+  const checkedCount = lesson.reviewQuestions.filter((q) => form.selfCheck(q.id)).length;
 
   const recallKeys = [
     "__rootCause",
@@ -75,15 +49,11 @@ export function LessonQuestionsSection({
     ...lesson.reviewQuestions.map((q) => q.id),
   ];
   const recallScore = recallKeys.reduce((sum, key) => {
-    if (selfChecks[key] === "got") return sum + 1;
-    if (selfChecks[key] === "partial") return sum + 0.5;
+    if (form.selfCheck(key) === "got") return sum + 1;
+    if (form.selfCheck(key) === "partial") return sum + 0.5;
     return sum;
   }, 0);
-  const recallChecked = recallKeys.filter((key) => selfChecks[key]).length;
-
-  async function submit() {
-    await onSave();
-  }
+  const recallChecked = recallKeys.filter((key) => form.selfCheck(key)).length;
 
   return (
     <>
@@ -105,8 +75,8 @@ export function LessonQuestionsSection({
           </div>
         )}
         {lesson.reviewQuestions.map((question, index) => {
-          const isRevealed = Boolean(revealed[question.id]);
-          const check = selfChecks[question.id];
+          const isRevealed = Boolean(form.isRevealed(question.id));
+          const check = form.selfCheck(question.id);
           return (
             <div
               className="grid grid-cols-[2.5rem_1fr] gap-5 border-t border-line py-7 first:border-t-0"
@@ -120,25 +90,15 @@ export function LessonQuestionsSection({
                 {reviewMode && (
                   <textarea
                     className="mt-4 min-h-28 w-full border border-line bg-surface p-3 text-ink outline-none focus:border-accent"
-                    value={answers[question.id] ?? ""}
-                    onChange={(event) =>
-                      setAnswers({
-                        ...answers,
-                        [question.id]: event.target.value,
-                      })
-                    }
+                    value={form.answer(question.id)}
+                    onChange={(event) => form.setAnswer(question.id, event.target.value)}
                     placeholder="Answer in your own words before revealing the expected answer"
                   />
                 )}
                 <button
                   type="button"
                   className="mt-3 flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-mono text-[10px] uppercase tracking-[.2em] text-muted transition hover:text-accent"
-                  onClick={() =>
-                    setRevealed((prev) => ({
-                      ...prev,
-                      [question.id]: !isRevealed,
-                    }))
-                  }
+                  onClick={() => form.toggleReveal(question.id)}
                 >
                   <ChevronDown
                     className={cn("size-3 transition-transform", isRevealed && "rotate-180")}
@@ -157,18 +117,13 @@ export function LessonQuestionsSection({
                     </MarkdownText>
                     {reviewMode && (
                       <LessonExplanationCoverageHint
-                        answer={answers[question.id] ?? ""}
+                        answer={form.answer(question.id)}
                         reference={question.expectedAnswer}
                       />
                     )}
                     <LessonSelfCheckButtons
                       value={check}
-                      onChange={(value) =>
-                        setSelfChecks((prev) => ({
-                          ...prev,
-                          [question.id]: value,
-                        }))
-                      }
+                      onChange={(value) => form.setSelfCheck(question.id, value)}
                     />
                   </div>
                 </div>
@@ -194,7 +149,7 @@ export function LessonQuestionsSection({
         </>
       )}
 
-      {error && <p className="mt-6 text-sm text-danger">{error}</p>}
+      {form.error && <p className="mt-6 text-sm text-danger">{form.error}</p>}
 
       {reviewMode ? (
         <div className="mt-8 border-t border-line pt-8">
@@ -207,18 +162,18 @@ export function LessonQuestionsSection({
               <SelectInput
                 className="min-w-48"
                 ariaLabel="Review result"
-                value={understanding}
-                onChange={(value) => setUnderstanding(value as Understanding | "")}
+                value={form.understanding}
+                onChange={(value) => form.setUnderstanding(value as Understanding | "")}
                 options={REVIEW_RESULT_OPTIONS}
-                highlighted={understanding !== ""}
+                highlighted={form.understanding !== ""}
               />
               <button
                 type="button"
                 className="cursor-pointer border-0 bg-accent px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-page disabled:opacity-50"
-                onClick={() => void submit()}
-                disabled={!understanding}
+                onClick={() => void form.submit()}
+                disabled={!form.understanding || form.saving}
               >
-                Save review
+                {form.saving ? "Saving…" : "Save review"}
               </button>
             </div>
             <LessonDeleteControl

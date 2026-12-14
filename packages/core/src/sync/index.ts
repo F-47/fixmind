@@ -1,3 +1,4 @@
+export { hasLessonShape as isSyncedLesson } from "../storage/index.js";
 export {
   type AutoPushHandle,
   autoPullOnStart,
@@ -6,7 +7,9 @@ export {
 } from "./auto.js";
 export {
   type Entitlement,
+  InvalidCredentialsError,
   PRICING_URL,
+  type PulledSyncRow,
   type SessionTokens,
   type SyncBackend,
   type SyncRow,
@@ -19,4 +22,9 @@ export {
   type SyncEngine,
   type SyncStatus,
 } from "./engine.js";
-export { isSyncedLesson } from "./payload.js";
+export {
+  describeSyncError,
+  type SyncHealth,
+  type SyncHealthState,
+  syncHealth,
+} from "./health.js";

@@ -232,6 +232,42 @@ test("assessLessonQuality does not reject a styling-related change that also des
   assert.deepEqual(errors, []);
 });
 
+test("assessLessonQuality does not treat a backend fix as UI-only because it says 'style'", () => {
+  const { errors } = assessLessonQuality(
+    lesson({
+      problem:
+        "After a sync, records deleted on one device survived on another, and sometimes an older delete beat a newer edit.",
+      mistake:
+        "Compared ISO timestamps as strings, but one side used the Z suffix style and the other used +00:00, so string order disagreed with time order.",
+      rootCause:
+        "String comparison orders characters, not instants: 'Z' sorts after '+', so two timestamp styles for the same moment compare unequal.",
+      fixSummary:
+        "Parse both timestamps with Date.parse and compare the numbers, so the newer change always wins regardless of suffix.",
+      badCodeExample: "if (remote.updatedAt > local.updatedAt) apply(remote);",
+      goodCodeExample:
+        "if (Date.parse(remote.updatedAt) > Date.parse(local.updatedAt)) apply(remote);",
+    }),
+  );
+  assert.deepEqual(errors, []);
+});
+
+test("assessLessonQuality rejects a one-word styling tweak whose code is styling", () => {
+  const { errors } = assessLessonQuality(
+    lesson({
+      problem: "The heading color did not match the design spec.",
+      mistake: "Hardcoded a hex value on the heading instead of the spec's token.",
+      rootCause: "The heading predates the design tokens, so nobody switched it over.",
+      fixSummary: "Switched the heading to the design token so it follows the spec.",
+      badCodeExample: '<h1 style={{ color: "#333" }}>Title</h1>',
+      goodCodeExample: '<h1 style={{ color: "var(--heading)" }}>Title</h1>',
+    }),
+  );
+  assert.ok(
+    errors.some((message) => /UI-only|styling/i.test(message)),
+    errors.join("\n"),
+  );
+});
+
 test("assessLessonQuality does not treat specific-but-blunt wording as a generic placeholder", () => {
   const { errors } = assessLessonQuality(
     lesson({

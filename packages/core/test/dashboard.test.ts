@@ -46,6 +46,7 @@ async function withDashboard(
     directory: string;
     store: ReturnType<typeof createLessonStore>;
     dashboardUrl: string;
+    sessionToken: string;
     savedId: string;
   }) => Promise<void>,
   sessionToken?: string,
@@ -55,6 +56,18 @@ async function withDashboard(
   process.env.FIXMIND_DATA_DIR = directory;
   const store = createLessonStore(path.join(directory, "test.db"));
   const dashboard = await startDashboard({ port: 0, open: false, store, sessionToken });
+  const originalFetch = globalThis.fetch;
+  if (sessionToken === undefined) {
+    globalThis.fetch = (input, init) => {
+      const target = input instanceof Request ? input.url : String(input);
+      if (!target.startsWith(`${dashboard.url}/api/`)) return originalFetch(input, init);
+      const headers = new Headers(init?.headers);
+      if (!headers.has("Authorization")) {
+        headers.set("Authorization", `Bearer ${dashboard.sessionToken}`);
+      }
+      return originalFetch(input, { ...init, headers });
+    };
+  }
 
   try {
     const saved = saveHydrationLesson(store);
@@ -62,9 +75,11 @@ async function withDashboard(
       directory,
       store,
       dashboardUrl: dashboard.url,
+      sessionToken: dashboard.sessionToken,
       savedId: saved.id,
     });
   } finally {
+    globalThis.fetch = originalFetch;
     await dashboard.close();
     store.close();
     fs.rmSync(directory, { recursive: true, force: true });
@@ -135,7 +150,7 @@ test("authenticated dashboard rejects missing credentials and foreign origins", 
   }, "desktop-secret");
 });
 
-function getWithHost(url: string, host: string | undefined): Promise<number> {
+function getWithHost(url: string, host: string | undefined, sessionToken: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
     const request = http.request(
@@ -145,7 +160,10 @@ function getWithHost(url: string, host: string | undefined): Promise<number> {
         path: target.pathname + target.search,
         method: "GET",
         setHost: false,
-        headers: host === undefined ? {} : { Host: host },
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          ...(host === undefined ? {} : { Host: host }),
+        },
       },
       (response) => {
         response.resume();
@@ -158,24 +176,37 @@ function getWithHost(url: string, host: string | undefined): Promise<number> {
 }
 
 test("dashboard rejects DNS-rebinding requests addressed to a foreign host", async () => {
-  await withDashboard(async ({ dashboardUrl }) => {
+  await withDashboard(async ({ dashboardUrl, sessionToken }) => {
     const port = new URL(dashboardUrl).port;
     for (const pathname of ["/api/dashboard", "/api/export?format=json", "/api/sync/status", "/"]) {
       assert.equal(
-        await getWithHost(`${dashboardUrl}${pathname}`, `attacker.example:${port}`),
+        await getWithHost(`${dashboardUrl}${pathname}`, `attacker.example:${port}`, sessionToken),
         403,
         `${pathname} must reject a foreign Host`,
       );
     }
-    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, undefined), 400);
+    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, undefined, sessionToken), 400);
     assert.equal(
-      await getWithHost(`${dashboardUrl}/api/dashboard`, `127.0.0.1.evil.test:${port}`),
+      await getWithHost(
+        `${dashboardUrl}/api/dashboard`,
+        `127.0.0.1.evil.test:${port}`,
+        sessionToken,
+      ),
       403,
     );
 
-    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, `127.0.0.1:${port}`), 200);
-    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, `localhost:${port}`), 200);
-    assert.equal(await getWithHost(`${dashboardUrl}/api/dashboard`, `LocalHost:${port}`), 200);
+    assert.equal(
+      await getWithHost(`${dashboardUrl}/api/dashboard`, `127.0.0.1:${port}`, sessionToken),
+      200,
+    );
+    assert.equal(
+      await getWithHost(`${dashboardUrl}/api/dashboard`, `localhost:${port}`, sessionToken),
+      200,
+    );
+    assert.equal(
+      await getWithHost(`${dashboardUrl}/api/dashboard`, `LocalHost:${port}`, sessionToken),
+      200,
+    );
   });
 });
 
@@ -266,14 +297,15 @@ test("dashboard sync status returns the richer local sync metadata", async () =>
       loggedIn: boolean;
       syncEnabled: boolean;
       pendingPushCount: number;
-      conflictCount: number;
+      health: { state: string; nextAction: string };
       lastSuccessfulSyncAt?: string;
     };
 
     assert.equal(status.loggedIn, false);
     assert.equal(status.syncEnabled, false);
     assert.equal(status.pendingPushCount, 0);
-    assert.equal(status.conflictCount, 0);
+    assert.equal(status.health.state, "local_only");
+    assert.ok(status.health.nextAction);
     assert.equal(status.lastSuccessfulSyncAt, undefined);
   });
 });
@@ -458,7 +490,7 @@ test("the dashboard api supports limit and offset pagination", async () => {
 });
 
 test("dashboard opened at localhost accepts writes from its own origin", async () => {
-  await withDashboard(async ({ dashboardUrl, savedId }) => {
+  await withDashboard(async ({ dashboardUrl, savedId, sessionToken }) => {
     const port = new URL(dashboardUrl).port;
     const status = await new Promise<number>((resolve, reject) => {
       const body = JSON.stringify({ answers: {}, understanding: "understood" });
@@ -472,6 +504,7 @@ test("dashboard opened at localhost accepts writes from its own origin", async (
           headers: {
             Host: `localhost:${port}`,
             Origin: `http://localhost:${port}`,
+            Authorization: `Bearer ${sessionToken}`,
             "Content-Type": "application/json",
             "Content-Length": Buffer.byteLength(body),
           },
@@ -513,6 +546,48 @@ test("the dashboard starts and warns when the sync config is unreadable", async 
     else process.env.FIXMIND_DATA_DIR = previousDataDir;
   }
   assert.equal(warnings.length, 2);
-  assert.match(warnings[0], /auto-sync pull failed/);
-  assert.match(warnings[1], /auto-sync push skipped/);
+  assert.ok(warnings.some((warning) => /auto-sync pull failed/.test(warning)));
+  assert.ok(warnings.some((warning) => /auto-sync push skipped/.test(warning)));
+});
+
+test("a dashboard started without a token generates one and requires it on the API", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-dashboard-"));
+  const previousDataDir = process.env.FIXMIND_DATA_DIR;
+  const previousToken = process.env.FIXMIND_SESSION_TOKEN;
+  process.env.FIXMIND_DATA_DIR = directory;
+  process.env.FIXMIND_SESSION_TOKEN = "";
+  const store = createLessonStore(path.join(directory, "test.db"));
+  try {
+    const dashboard = await startDashboard({ port: 0, open: false, store });
+    try {
+      assert.match(dashboard.sessionToken, /^[0-9a-f]{64}$/);
+      assert.equal(dashboard.openUrl, `${dashboard.url}/#token=${dashboard.sessionToken}`);
+
+      const anonymous = await fetch(`${dashboard.url}/api/dashboard`);
+      assert.equal(anonymous.status, 401);
+      assert.match(((await anonymous.json()) as { error: string }).error, /fixmind dashboard/);
+
+      const wrongToken = await fetch(`${dashboard.url}/api/dashboard`, {
+        headers: { Authorization: `Bearer ${"0".repeat(64)}` },
+      });
+      assert.equal(wrongToken.status, 401);
+
+      const authorized = await fetch(`${dashboard.url}/api/dashboard`, {
+        headers: { Authorization: `Bearer ${dashboard.sessionToken}` },
+      });
+      assert.equal(authorized.status, 200);
+
+      assert.equal((await fetch(`${dashboard.url}/api/health`)).status, 200);
+      assert.equal((await fetch(`${dashboard.url}/`)).status, 200);
+    } finally {
+      await dashboard.close();
+    }
+  } finally {
+    store.close();
+    fs.rmSync(directory, { recursive: true, force: true });
+    if (previousDataDir === undefined) delete process.env.FIXMIND_DATA_DIR;
+    else process.env.FIXMIND_DATA_DIR = previousDataDir;
+    if (previousToken === undefined) delete process.env.FIXMIND_SESSION_TOKEN;
+    else process.env.FIXMIND_SESSION_TOKEN = previousToken;
+  }
 });

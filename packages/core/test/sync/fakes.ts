@@ -2,14 +2,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { encrypt } from "../../src/crypto.js";
 import { validateLessonInput } from "../../src/lessons/index.js";
 import { createLessonStore, type LessonStore } from "../../src/storage/index.js";
+import { readSyncConfig } from "../../src/sync/config.js";
 import {
   type AutoPushHandle,
   autoPullOnStart,
   autoPushAfterSave,
   createSyncEngine,
   type Entitlement,
+  InvalidCredentialsError,
+  type PulledSyncRow,
   type SessionTokens,
   type SyncBackend,
   type SyncEngine,
@@ -40,7 +44,7 @@ export function lessonInput(overrides: Record<string, unknown> = {}) {
 export class FakeBackend implements SyncBackend {
   users = new Map<string, { userId: string; password: string }>();
   records = new Map<string, SyncUserRecord>();
-  lessons = new Map<string, Map<string, SyncRow>>();
+  lessons = new Map<string, Map<string, PulledSyncRow>>();
   entitlements = new Map<string, Entitlement>();
   sessionToEmail = new Map<string, string>();
   nextUserId = 1;
@@ -64,11 +68,12 @@ export class FakeBackend implements SyncBackend {
 
   async signIn(email: string, password: string) {
     const user = this.users.get(email);
-    if (!user || user.password !== password) throw new Error("invalid credentials");
+    if (!user || user.password !== password) throw new InvalidCredentialsError();
     return this.issueSession(email, user.userId);
   }
 
   async signUp(email: string, password: string) {
+    if (this.users.has(email)) throw new Error("Sign in failed: wrong email or password.");
     const userId = `user-${this.nextUserId++}`;
     this.users.set(email, { userId, password });
     return this.issueSession(email, userId);
@@ -78,7 +83,11 @@ export class FakeBackend implements SyncBackend {
     throw new Error("GitHub OAuth is not exercised in tests; use signIn/signUp.");
   }
 
-  async verifySession(_session: SessionTokens) {}
+  async refreshSession(session: SessionTokens) {
+    return session;
+  }
+
+  async signOut(_session: SessionTokens) {}
 
   async getEntitlement(session: SessionTokens) {
     const email = this.sessionToEmail.get(session.accessToken);
@@ -110,14 +119,15 @@ export class FakeBackend implements SyncBackend {
 
   async upsertLessons(userId: string, _session: SessionTokens, rows: SyncRow[]) {
     this.upsertCalls += 1;
-    const existing = this.lessons.get(userId) ?? new Map<string, SyncRow>();
-    for (const row of rows) existing.set(row.lessonId, row);
+    const existing = this.lessons.get(userId) ?? new Map<string, PulledSyncRow>();
+    const syncedAt = new Date().toISOString();
+    for (const row of rows) existing.set(row.lessonId, { ...row, syncedAt });
     this.lessons.set(userId, existing);
   }
 
   async fetchLessonsSince(userId: string, _session: SessionTokens, since: string) {
-    const existing = this.lessons.get(userId) ?? new Map<string, SyncRow>();
-    return [...existing.values()].filter((row) => Date.parse(row.updatedAt) > Date.parse(since));
+    const existing = this.lessons.get(userId) ?? new Map<string, PulledSyncRow>();
+    return [...existing.values()].filter((row) => Date.parse(row.syncedAt) > Date.parse(since));
   }
 }
 
@@ -278,5 +288,7 @@ export function injectRemoteDeletion(
 ): void {
   const rows = [...backend.lessons.values()][0];
   assert.ok(rows);
-  rows.set(lessonId, { lessonId, ciphertext: "unused", iv: "unused", updatedAt, deleted: true });
+  const key = Buffer.from(readSyncConfig()?.keyBase64 ?? "", "base64");
+  const marker = encrypt(JSON.stringify({ id: lessonId, deleted: true }), key);
+  rows.set(lessonId, { lessonId, ...marker, updatedAt, deleted: true, syncedAt: updatedAt });
 }

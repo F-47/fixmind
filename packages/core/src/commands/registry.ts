@@ -1,5 +1,5 @@
 import type { Lessons } from "../lessons/index.js";
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader } from "../storage/index.js";
 import { dashboardCommand } from "./dashboard-server.js";
 import { dataCommand } from "./data.js";
 import { deleteCommand } from "./delete.js";
@@ -32,7 +32,7 @@ export interface StandaloneCommandArgs {
 }
 
 export interface StoreCommandArgs extends StandaloneCommandArgs {
-  store: LessonStore;
+  store: LessonReader;
   lessons: Lessons;
 }
 

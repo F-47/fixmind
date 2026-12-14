@@ -6,10 +6,17 @@ export {
 } from "./clients.js";
 export {
   configureInstructions,
+  hasInstructions,
   type InstructionResult,
   instructionFilePath,
 } from "./instructions.js";
-export { configurePermissions, type PermissionResult } from "./permissions.js";
+export {
+  type ClaudePermissionState,
+  claudePermissionState,
+  configurePermissions,
+  FIXMIND_SAVE_TOOL,
+  type PermissionResult,
+} from "./permissions.js";
 export { commandExists } from "./shared.js";
 export type {
   JsonFileClient,
@@ -19,3 +26,4 @@ export type {
   SetupScope,
   SupportedClient,
 } from "./types.js";
+export { CLIENT_NAMES, SUPPORTED_CLIENTS } from "./types.js";

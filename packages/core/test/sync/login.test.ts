@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
 import { deriveKey, encrypt } from "../../src/crypto.js";
+import { writeSyncConfig } from "../../src/sync/config.js";
 import { createSyncEngine } from "../../src/sync/index.js";
 import { FakeBackend, lessonInput, withMachine } from "./fakes.js";
 
@@ -212,6 +213,41 @@ test("an account created with the legacy key settings still unlocks with a short
       engine.login({ ...credentials, passphrase: "wrong" }),
       /Incorrect passphrase/,
     );
+  })();
+});
+
+test("a new sync account gets a fresh salt instead of a legacy one left in local config", async () => {
+  const backend = new FakeBackend();
+  backend.grantEntitlement("dev@example.com");
+  const credentials = {
+    supabaseUrl: "https://example.supabase.co",
+    supabaseAnonKey: "anon-key",
+    email: "dev@example.com",
+    password: "hunter2",
+    passphrase: "a long enough passphrase",
+  };
+  await backend.signUp(credentials.email, credentials.password);
+  const { userId } = await backend.signIn(credentials.email, credentials.password);
+
+  await withMachine(async (store) => {
+    const legacySalt = randomBytes(16).toString("base64");
+    writeSyncConfig({
+      supabaseUrl: credentials.supabaseUrl,
+      supabaseAnonKey: credentials.supabaseAnonKey,
+      email: credentials.email,
+      userId,
+      accessToken: "old-access",
+      refreshToken: "old-refresh",
+      salt: legacySalt,
+      keyBase64: deriveKey("a forgotten passphrase", legacySalt).toString("base64"),
+    });
+
+    const engine = createSyncEngine(store, backend);
+    await engine.login(credentials);
+
+    const record = backend.records.get(userId);
+    assert.ok(record?.salt.startsWith("scrypt$"), record?.salt);
+    assert.notEqual(record?.salt, legacySalt);
   })();
 });
 

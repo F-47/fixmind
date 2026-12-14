@@ -1,3 +1,4 @@
+import { normalizeText } from "./practice-text";
 import type { DashboardLesson, Understanding } from "./types";
 
 export type DateFilter = "all" | "7d" | "30d" | "90d" | "older";
@@ -29,12 +30,18 @@ export const DEFAULT_LESSON_FILTERS: LessonFilterState = {
   date: "all",
 };
 
+export function hasActiveAdvancedFilters(state: LessonFilterState): boolean {
+  return (Object.keys(DEFAULT_LESSON_FILTERS) as Array<keyof LessonFilterState>).some(
+    (key) => key !== "query" && state[key] !== DEFAULT_LESSON_FILTERS[key],
+  );
+}
+
 export function filterLessons(
   lessons: DashboardLesson[],
   filters: LessonFilterState,
   now = new Date(),
 ): DashboardLesson[] {
-  const query = normalize(filters.query);
+  const query = normalizeText(filters.query);
   const queryTerms = tokenize(query);
   return lessons.filter(
     (lesson) =>
@@ -79,7 +86,7 @@ function matchesDate(value: string, filter: DateFilter, now: Date): boolean {
 
 function matchesText(lesson: DashboardLesson, query: string, terms: string[]): boolean {
   if (!query) return true;
-  const haystack = normalize(
+  const haystack = normalizeText(
     [
       lesson.title,
       lesson.problem,
@@ -106,15 +113,15 @@ function matchesText(lesson: DashboardLesson, query: string, terms: string[]): b
 function matchesFieldText(values: string[], filter: string): boolean {
   const trimmed = filter.trim();
   if (!trimmed) return true;
-  const needle = normalize(trimmed);
-  return values.some((value) => normalize(value).includes(needle));
+  const needle = normalizeText(trimmed);
+  return values.some((value) => normalizeText(value).includes(needle));
 }
 
 function matchesPattern(lesson: DashboardLesson, filter: string): boolean {
   const trimmed = filter.trim();
   if (!trimmed) return true;
-  const needle = normalize(trimmed);
-  return normalize(
+  const needle = normalizeText(trimmed);
+  return normalizeText(
     [
       lesson.mistakePattern ?? "",
       lesson.displayPattern,
@@ -130,11 +137,4 @@ function tokenize(query: string): string[] {
     .split(" ")
     .map((term) => term.trim())
     .filter((term) => term.length > 2);
-}
-
-function normalize(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }

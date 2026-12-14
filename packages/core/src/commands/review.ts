@@ -2,11 +2,11 @@ import { stdin, stdout } from "node:process";
 import { intro, log, note, outro, select, text } from "@clack/prompts";
 import { common, unwrap } from "../cli-utils.js";
 import type { Lessons } from "../lessons/index.js";
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader } from "../storage/index.js";
 import type { Understanding } from "../types.js";
 import type { CommandDefinition } from "./registry.js";
 
-async function review(store: LessonStore, lessons: Lessons): Promise<void> {
+async function review(store: LessonReader, lessons: Lessons): Promise<void> {
   if (!stdin.isTTY || !stdout.isTTY) {
     throw new Error("The review command requires an interactive terminal.");
   }

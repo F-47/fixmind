@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import type { LessonStore } from "../storage/index.js";
+import type { SyncedLessonStore } from "../storage/index.js";
 import {
   ensureUserRecord,
   establishKey,
@@ -7,17 +6,24 @@ import {
   isEntitled,
   requireEntitlement,
 } from "./account.js";
-import { createSupabaseBackend, type SessionTokens, type SyncBackend } from "./backend.js";
 import {
+  createSupabaseBackend,
+  InvalidCredentialsError,
+  type SessionTokens,
+  type SyncBackend,
+} from "./backend.js";
+import {
+  clearSyncConfig,
   markSyncError,
   markSyncSuccess,
+  patchSyncConfig,
   readSyncConfig,
   requireSyncConfig,
   type SyncConfig,
-  syncConfigPath,
   writeSyncConfig,
 } from "./config.js";
-import { EPOCH } from "./payload.js";
+import { type SyncHealth, syncHealth } from "./health.js";
+import { pullStart } from "./reconcile.js";
 import { applyPulledRows, pendingPushCount, pushPendingLessons, withTimeout } from "./transfer.js";
 
 export interface LoginResult {
@@ -53,7 +59,7 @@ export interface SyncEngine {
     session: SessionTokens;
     passphrase: string;
   }): Promise<LoginResult>;
-  logout(): void;
+  logout(): Promise<{ revoked: boolean }>;
   status(): Promise<SyncStatus>;
   push(): Promise<{ pushed: number }>;
   pull(): Promise<{ pulled: number; applied: number; skipped: number }>;
@@ -71,14 +77,46 @@ export interface SyncStatus {
   lastSyncError?: string;
   checkError?: string;
   pendingPushCount: number;
-  conflictCount: number;
+  health: SyncHealth;
+}
+
+type SyncStatusFacts = Omit<SyncStatus, "health">;
+
+const QUEUE_WAIT_LIMIT_MS = 30_000;
+let syncQueue: Promise<unknown> = Promise.resolve();
+
+// Refreshing rotates the refresh token, so two overlapping operations in one process would
+// each spend it and the second would be logged out; they also write sync.json.
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const previous = syncQueue;
+  const waitLimit = new Promise<void>((resolve) =>
+    setTimeout(resolve, QUEUE_WAIT_LIMIT_MS).unref(),
+  );
+  const next = Promise.race([previous.catch(() => undefined), waitLimit]).then(work);
+  syncQueue = next.catch(() => undefined);
+  return next;
 }
 
 function sessionOf(config: SyncConfig): SessionTokens {
   return { accessToken: config.accessToken, refreshToken: config.refreshToken };
 }
 
-export function createSyncEngine(store: LessonStore, backend?: SyncBackend): SyncEngine {
+function rememberEntitlement(config: SyncConfig, entitled: boolean): void {
+  if (config.entitled !== entitled) patchSyncConfig({ entitled });
+}
+
+async function withRefreshedSession(
+  config: SyncConfig,
+  activeBackend: SyncBackend,
+): Promise<SyncConfig> {
+  const session = await activeBackend.refreshSession(sessionOf(config));
+  if (session.accessToken === config.accessToken && session.refreshToken === config.refreshToken)
+    return config;
+  patchSyncConfig(session);
+  return { ...config, ...session };
+}
+
+export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend): SyncEngine {
   function backendFor(supabaseUrl: string, supabaseAnonKey: string): SyncBackend {
     return backend ?? createSupabaseBackend(supabaseUrl, supabaseAnonKey);
   }
@@ -91,7 +129,6 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
       lastSuccessfulSyncAt: config.lastSuccessfulSyncAt,
       lastSyncError: config.lastSyncError,
       pendingPushCount: pendingPushCount(store, config),
-      conflictCount: 0,
     };
   }
 
@@ -105,13 +142,14 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
   }): Promise<LoginResult> {
     const activeBackend = backendFor(params.supabaseUrl, params.supabaseAnonKey);
     const entitled = await isEntitled(activeBackend, params.session);
-    const { key, salt } = await establishKey(
+    const { key, salt } = await establishKey({
       activeBackend,
-      params.userId,
-      params.session,
-      params.passphrase,
+      userId: params.userId,
+      sessionTokens: params.session,
+      passphrase: params.passphrase,
       entitled,
-    );
+      previousConfig: readSyncConfig(),
+    });
 
     writeSyncConfig({
       supabaseUrl: params.supabaseUrl,
@@ -128,8 +166,12 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
     if (entitled) {
       try {
         const config = readSyncConfig();
-        if (config)
-          await withTimeout(pushPendingLessons(store, config, activeBackend, params.session, key));
+        if (config) {
+          const { progress } = await withTimeout(
+            oneAtATime(() => pushPendingLessons(store, config, activeBackend, params.session, key)),
+          );
+          patchSyncConfig(progress);
+        }
       } catch (error) {
         console.error(
           `fixmind: initial sync push after login failed (run \`npx fixmind sync push\` manually): ${error instanceof Error ? error.message : String(error)}`,
@@ -137,6 +179,39 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
       }
     }
     return { email: params.email, entitled, session: params.session };
+  }
+
+  async function statusFacts(): Promise<SyncStatusFacts> {
+    let config = readSyncConfig();
+    if (!config) return { loggedIn: false, syncEnabled: false, pendingPushCount: 0 };
+    const activeBackend = backendFor(config.supabaseUrl, config.supabaseAnonKey);
+    try {
+      config = await withRefreshedSession(config, activeBackend);
+    } catch (error) {
+      if (isAuthError(error)) {
+        return {
+          loggedIn: false,
+          syncEnabled: false,
+          needsReauth: true,
+          ...statusFields(config),
+        };
+      }
+      return {
+        loggedIn: true,
+        syncEnabled: false,
+        checkError: error instanceof Error ? error.message : String(error),
+        ...statusFields(config),
+      };
+    }
+    let syncEnabled = false;
+    let checkError: string | undefined;
+    try {
+      syncEnabled = await isEntitled(activeBackend, sessionOf(config));
+      rememberEntitlement(config, syncEnabled);
+    } catch (error) {
+      checkError = error instanceof Error ? error.message : String(error);
+    }
+    return { loggedIn: true, syncEnabled, checkError, ...statusFields(config) };
   }
 
   async function withReadyAccount<T>(
@@ -147,12 +222,26 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
       key: Buffer,
     ) => Promise<T>,
   ): Promise<T> {
-    const config = requireSyncConfig();
-    const activeBackend = backendFor(config.supabaseUrl, config.supabaseAnonKey);
-    const key = Buffer.from(config.keyBase64, "base64");
-    const session = sessionOf(config);
+    return oneAtATime(() => readyAccountWork(work));
+  }
+
+  async function readyAccountWork<T>(
+    work: (
+      config: SyncConfig,
+      activeBackend: SyncBackend,
+      session: SessionTokens,
+      key: Buffer,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const storedConfig = requireSyncConfig();
+    const activeBackend = backendFor(storedConfig.supabaseUrl, storedConfig.supabaseAnonKey);
+    const key = Buffer.from(storedConfig.keyBase64, "base64");
     try {
-      await requireEntitlement(activeBackend, session);
+      const config = await withRefreshedSession(storedConfig, activeBackend);
+      const session = sessionOf(config);
+      const entitled = await isEntitled(activeBackend, session);
+      rememberEntitlement(config, entitled);
+      requireEntitlement(entitled);
       await ensureUserRecord(config, activeBackend, session, key);
       return await work(config, activeBackend, session, key);
     } catch (error) {
@@ -168,7 +257,8 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
       let session: { userId: string; accessToken: string; refreshToken: string };
       try {
         session = await activeBackend.signIn(email, password);
-      } catch {
+      } catch (error) {
+        if (!(error instanceof InvalidCredentialsError)) throw error;
         session = await activeBackend.signUp(email, password);
       }
       return await completeLogin({
@@ -194,49 +284,34 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
       return completeLogin(params);
     },
 
-    logout() {
-      const file = syncConfigPath();
-      if (fs.existsSync(file)) fs.rmSync(file);
+    async logout() {
+      const config = readSyncConfig();
+      let revoked = false;
+      if (config) {
+        try {
+          await backendFor(config.supabaseUrl, config.supabaseAnonKey).signOut(sessionOf(config));
+          revoked = true;
+        } catch {}
+      }
+      clearSyncConfig();
+      return { revoked };
     },
 
     async status() {
-      const config = readSyncConfig();
-      if (!config)
-        return { loggedIn: false, syncEnabled: false, pendingPushCount: 0, conflictCount: 0 };
-      const activeBackend = backendFor(config.supabaseUrl, config.supabaseAnonKey);
-      const session = sessionOf(config);
-      try {
-        await activeBackend.verifySession(session);
-      } catch (error) {
-        if (isAuthError(error)) {
-          return {
-            loggedIn: false,
-            syncEnabled: false,
-            needsReauth: true,
-            ...statusFields(config),
-          };
-        }
-        return {
-          loggedIn: true,
-          syncEnabled: false,
-          checkError: error instanceof Error ? error.message : String(error),
-          ...statusFields(config),
-        };
-      }
-      let syncEnabled = false;
-      let checkError: string | undefined;
-      try {
-        syncEnabled = await isEntitled(activeBackend, session);
-      } catch (error) {
-        checkError = error instanceof Error ? error.message : String(error);
-      }
-      return { loggedIn: true, syncEnabled, checkError, ...statusFields(config) };
+      const facts = await oneAtATime(statusFacts);
+      return { ...facts, health: syncHealth(facts) };
     },
 
     async push() {
       return withReadyAccount(async (config, activeBackend, session, key) => {
-        const pushed = await pushPendingLessons(store, config, activeBackend, session, key);
-        markSyncSuccess();
+        const { pushed, progress } = await pushPendingLessons(
+          store,
+          config,
+          activeBackend,
+          session,
+          key,
+        );
+        markSyncSuccess(progress);
         return { pushed };
       });
     },
@@ -246,7 +321,7 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
         const rows = await activeBackend.fetchLessonsSince(
           config.userId,
           session,
-          config.lastPulledAt ?? EPOCH,
+          pullStart(config.lastPulledAt),
         );
         if (rows.length === 0) {
           markSyncSuccess();
@@ -258,7 +333,6 @@ export function createSyncEngine(store: LessonStore, backend?: SyncBackend): Syn
           rows,
           key,
         );
-        writeSyncConfig({ ...config, lastPulledAt: newest, remoteSnapshots });
         markSyncSuccess({ lastPulledAt: newest, remoteSnapshots });
         return { pulled: rows.length, applied, skipped };
       });
