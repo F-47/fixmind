@@ -1,6 +1,6 @@
 import type { Lessons } from "../lessons/index.js";
 import { validateLessonInput } from "../lessons/index.js";
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader } from "../storage/index.js";
 import type { Lesson, LessonInput } from "../types.js";
 import { ASYNC_AND_UI_LESSONS } from "./async-and-ui.js";
 import { SAFETY_AND_CORRECTNESS_LESSONS } from "./safety-and-correctness.js";
@@ -15,7 +15,6 @@ export function starterLessonInputs(now = new Date()): LessonInput[] {
       tool: "fixmind",
       projectPath: "fixmind://starter",
       originalPrompt: "",
-      sourceDiff: undefined,
       tags: [{ name: STARTER_TAG }],
       understanding: "unknown",
       nextReviewAt: new Date(now.getTime() + (index + 1) * 60 * 60 * 1000).toISOString(),
@@ -29,7 +28,7 @@ export function isStarterLesson(lesson: Lesson): boolean {
 }
 
 export function installStarterLessons(
-  store: LessonStore,
+  store: LessonReader,
   lessons: Lessons,
 ): {
   installed: number;

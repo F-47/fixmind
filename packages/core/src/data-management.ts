@@ -34,7 +34,12 @@ export function backupDatabase(outputPath?: string, sourcePath = databasePath())
   const destination = path.resolve(outputPath ?? `${source}.backup-${fileTimestamp()}.db`);
   if (fs.existsSync(destination)) throw new Error(`Backup already exists: ${destination}`);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
-  fs.copyFileSync(source, destination);
+  const db = new DatabaseSync(source, { readOnly: true });
+  try {
+    db.prepare("VACUUM INTO ?").run(destination);
+  } finally {
+    db.close();
+  }
   return destination;
 }
 
@@ -58,9 +63,19 @@ export function restoreDatabase(backupPath: string, targetPath = databasePath())
     fs.renameSync(temporary, target);
   } catch (error) {
     if (fs.existsSync(temporary)) fs.rmSync(temporary, { force: true });
+    if (isFileInUseError(error)) {
+      throw new Error(
+        `${target} is in use. Close the Fixmind dashboard, the desktop app and your AI clients, then run the restore again.`,
+      );
+    }
     throw error;
   }
   return previous ?? target;
+}
+
+function isFileInUseError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code === "EBUSY" || code === "EPERM";
 }
 
 function fileTimestamp(): string {

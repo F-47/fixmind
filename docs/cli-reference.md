@@ -107,6 +107,8 @@ fixmind dashboard --no-open
 
 Opens the visual dashboard on `127.0.0.1` only. `--port <n>` picks the port (default `4317`); `--no-open` skips auto-opening the browser.
 
+Each run creates a new access key and prints a link that contains it (`http://127.0.0.1:4317/#token=…`). Open the dashboard from that link: its data API answers only requests that carry the key, so other programs on your machine can't read your lessons through it. A browser tab opened without the key shows an "Unauthorized" error, and restarting the dashboard invalidates links from earlier runs. With `--no-open`, copy the printed link into your browser.
+
 ## Browsing lessons
 
 ### `fixmind list`

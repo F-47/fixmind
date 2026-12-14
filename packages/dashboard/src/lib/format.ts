@@ -47,3 +47,9 @@ export function formatToolName(tool: string): string {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
+
+export function webLink(url: string | undefined): string | undefined {
+  if (!url || !URL.canParse(url)) return undefined;
+  const { protocol } = new URL(url);
+  return protocol === "http:" || protocol === "https:" ? url : undefined;
+}

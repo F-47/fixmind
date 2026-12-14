@@ -1,6 +1,6 @@
 import { lessonTagClass } from "@/components/lesson/lessonStyles";
 import { cn } from "@/components/shared/cn";
-import { formatDate, statusColor, statusLabel } from "@/lib/format";
+import { formatDate, statusColor, statusLabel, webLink } from "@/lib/format";
 import type { DashboardLesson } from "@/lib/types";
 
 export function LessonHeader({
@@ -42,10 +42,10 @@ export function LessonHeader({
           </span>
         ))}
         {lesson.tags?.map((tag) =>
-          tag.url ? (
+          webLink(tag.url) ? (
             <a
               key={tag.name}
-              href={tag.url}
+              href={webLink(tag.url)}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(lessonTagClass, "text-accent no-underline hover:border-accent")}

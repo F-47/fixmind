@@ -1,6 +1,6 @@
 {
   "name": "fixmind",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "description": "Local-first learning lessons for developers working with AI coding agents.",
   "type": "module",
   "homepage": "https://fixmind.dev",
@@ -37,7 +37,7 @@
     "node": ">=22.13.0"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "postject": "^1.0.0-alpha.6",
     "typescript": "^5.8.3"

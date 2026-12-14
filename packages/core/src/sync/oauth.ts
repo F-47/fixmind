@@ -1,20 +1,7 @@
-import { exec } from "node:child_process";
 import http from "node:http";
 
 const OAUTH_TIMEOUT_MS = 5 * 60 * 1000;
 const ACCOUNT_URL = process.env.FIXMIND_ACCOUNT_URL ?? "https://www.fixmind.dev/account";
-
-export function openInBrowser(url: string): void {
-  const command =
-    process.platform === "win32"
-      ? `start "" "${url}"`
-      : process.platform === "darwin"
-        ? `open "${url}"`
-        : `xdg-open "${url}"`;
-  exec(command, () => {
-    // Best-effort: if this fails, the printed URL below is the fallback.
-  });
-}
 
 function escapeHtml(value: string): string {
   return value
@@ -100,6 +87,7 @@ export function createOAuthFlow(
   authUrl: string,
 ): {
   codePromise: Promise<string>;
+  cancel(): void;
 } {
   let server: http.Server;
   let timeout: NodeJS.Timeout;
@@ -155,7 +143,6 @@ export function createOAuthFlow(
       closeServer();
       reject(new Error("Timed out waiting for GitHub sign in."));
     }, OAUTH_TIMEOUT_MS);
-    timeout.unref();
 
     server.on("error", (error) => {
       clearTimeout(timeout);
@@ -163,7 +150,6 @@ export function createOAuthFlow(
     });
 
     server.listen(port, "127.0.0.1");
-    server.unref();
   });
-  return { codePromise };
+  return { codePromise, cancel: closeServer };
 }

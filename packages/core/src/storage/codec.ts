@@ -147,12 +147,14 @@ function fitsSpec(spec: FieldSpec, value: unknown): boolean {
     case "json":
       return Array.isArray(value);
     case "number":
-      return (
-        spec.writeDefault !== undefined || (typeof value === "number" && Number.isFinite(value))
-      );
+      return (spec.writeDefault !== undefined && value === undefined) || isFiniteNumber(value);
     case "nullableNumber":
-      return true;
+      return value === undefined || value === null || isFiniteNumber(value);
   }
+}
+
+function isFiniteNumber(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function normalizeTags(raw: unknown): Tag[] {

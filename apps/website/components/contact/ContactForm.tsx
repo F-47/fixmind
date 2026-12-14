@@ -1,16 +1,17 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Web3FormsCaptcha } from "@/components/shared/Web3FormsCaptcha";
+import { submitWeb3Form } from "@/lib/web3forms";
 
 const WEB3FORMS_ACCESS_KEY = "9ea2eed4-81f4-4dc3-b5d8-feac9d67b566";
-const FRAME_NAME = "contact-form-frame";
 
 export function ContactForm() {
   const [sent, setSent] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
-  const submittedRef = useRef(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
 
   if (sent) {
     return (
@@ -26,22 +27,21 @@ export function ContactForm() {
 
   return (
     <form
-      action="https://api.web3forms.com/submit"
-      method="POST"
-      target={FRAME_NAME}
-      onSubmit={() => {
-        submittedRef.current = true;
+      onSubmit={async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setSending(true);
+        setSendError("");
+        try {
+          await submitWeb3Form(event.currentTarget);
+          setSent(true);
+        } catch (error) {
+          setSendError(error instanceof Error ? error.message : String(error));
+        } finally {
+          setSending(false);
+        }
       }}
       className="rounded-xl border border-line bg-surface p-6 sm:p-8"
     >
-      <iframe
-        name={FRAME_NAME}
-        className="hidden"
-        title="Form submission"
-        onLoad={() => {
-          if (submittedRef.current) setSent(true);
-        }}
-      />
       <input type="hidden" name="access_key" value={WEB3FORMS_ACCESS_KEY} />
       <input type="hidden" name="subject" value="New message from fixmind.dev/contact" />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -67,10 +67,15 @@ export function ContactForm() {
       <div className="mt-5">
         <Web3FormsCaptcha onStatusChange={setCaptchaVerified} />
       </div>
+      {sendError && (
+        <p role="alert" className="mt-4 text-sm text-bad">
+          {sendError}
+        </p>
+      )}
       <div className="mt-5 flex justify-end">
         <button
           type="submit"
-          disabled={!captchaVerified}
+          disabled={!captchaVerified || sending}
           className="rounded-md border border-line px-4 py-2.5 text-sm text-ink transition-colors enabled:hover:border-accent/60 enabled:hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
         >
           Send message

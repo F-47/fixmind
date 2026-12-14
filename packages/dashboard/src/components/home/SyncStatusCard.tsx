@@ -6,8 +6,9 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/components/shared/cn";
+import { useModalDialog } from "@/hooks/useModalDialog";
 import { formatDateTime } from "@/lib/format";
 import type { SyncMeta } from "@/lib/types";
 
@@ -24,20 +25,11 @@ type SyncState =
   | "unsynced_changes"
   | "syncing"
   | "needs_reauth"
-  | "conflicts"
   | "unavailable";
 
 export function SyncStatusCard({ syncMeta, refreshing, onRefresh }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (detailsOpen) {
-      if (!dialogRef.current?.open) dialogRef.current?.showModal();
-    } else {
-      dialogRef.current?.close();
-    }
-  }, [detailsOpen]);
+  const dialogRef = useModalDialog(detailsOpen);
 
   const presentation = useMemo(() => describeSync(syncMeta, refreshing), [syncMeta, refreshing]);
 
@@ -105,9 +97,9 @@ export function SyncStatusCard({ syncMeta, refreshing, onRefresh }: Props) {
             <Metric label="Last pull" value={formatDateTime(syncMeta?.lastPulledAt)} />
           </div>
 
-          {syncMeta?.lastSyncError && (
+          {syncMeta?.health.reason && (
             <div className="rounded-2xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
-              Latest sync issue: {humanizeError(syncMeta.lastSyncError)}
+              Latest sync issue: {syncMeta.health.reason}
             </div>
           )}
         </div>
@@ -149,7 +141,6 @@ export function SyncStatusCard({ syncMeta, refreshing, onRefresh }: Props) {
                 `Current state: ${presentation.detailsLabel}`,
                 `Last successful sync: ${formatDateTime(syncMeta?.lastSuccessfulSyncAt)}`,
                 `Pending uploads on this device: ${syncMeta?.pendingPushCount ?? 0}`,
-                `Conflict inbox: ${syncMeta?.conflictCount ?? 0}`,
               ]}
             />
             <DetailCard
@@ -166,9 +157,7 @@ export function SyncStatusCard({ syncMeta, refreshing, onRefresh }: Props) {
             <DetailCard
               title="Latest issue"
               lines={[
-                syncMeta?.lastSyncError
-                  ? humanizeError(syncMeta.lastSyncError)
-                  : "No recent sync errors were recorded on this device.",
+                syncMeta?.health.reason ?? "No recent sync errors were recorded on this device.",
               ]}
             />
             <DetailCard title="Next action" lines={nextActions(syncMeta, refreshing)} />
@@ -242,19 +231,6 @@ function describeSync(syncMeta: SyncMeta | null, refreshing: boolean) {
           "border-warn/25 bg-[radial-gradient(circle_at_top_right,rgba(232,179,95,0.18),transparent_34%),linear-gradient(135deg,rgba(22,26,35,0.98),rgba(10,12,18,0.98))]",
         iconClass: "border-warn/30 bg-warn/10 text-warn",
       };
-    case "conflicts":
-      return {
-        state,
-        title: "Conflicts need review",
-        description:
-          "This device detected lesson changes that should be reviewed before a final sync choice is made.",
-        detailsLabel: "Conflicts pending",
-        actionLabel: "Sync now",
-        icon: AlertTriangle,
-        cardClass:
-          "border-danger/25 bg-[radial-gradient(circle_at_top_right,rgba(255,92,114,0.14),transparent_34%),linear-gradient(135deg,rgba(22,26,35,0.98),rgba(10,12,18,0.98))]",
-        iconClass: "border-danger/30 bg-danger/10 text-danger",
-      };
     case "unsynced_changes":
       return {
         state,
@@ -310,27 +286,7 @@ function describeSync(syncMeta: SyncMeta | null, refreshing: boolean) {
 function resolveSyncState(syncMeta: SyncMeta | null, refreshing: boolean): SyncState {
   if (refreshing) return "syncing";
   if (!syncMeta) return "loading";
-  if (syncMeta.needsReauth) return "needs_reauth";
-  if (syncMeta.conflictCount > 0) return "conflicts";
-  if (syncMeta.lastSyncError && !syncMeta.syncEnabled) return "unavailable";
-  if (!syncMeta.loggedIn) return "local_only";
-  if (!syncMeta.syncEnabled) return "unavailable";
-  if (syncMeta.pendingPushCount > 0) return "unsynced_changes";
-  return "up_to_date";
-}
-
-function humanizeError(message: string): string {
-  if (/Incorrect passphrase/i.test(message))
-    return "Another device used a different passphrase. Reconnect with the same sync passphrase.";
-  if (/active Pro or Team plan/i.test(message))
-    return "This account does not currently have sync access.";
-  if (/timed out/i.test(message)) return "The sync request timed out before the server responded.";
-  if (
-    /invalid refresh token|refresh token not found|jwt expired|session not found/i.test(message)
-  ) {
-    return "This device needs a fresh login before it can sync again.";
-  }
-  return message;
+  return syncMeta.health.state;
 }
 
 function nextActions(syncMeta: SyncMeta | null, refreshing: boolean): string[] {
@@ -338,23 +294,5 @@ function nextActions(syncMeta: SyncMeta | null, refreshing: boolean): string[] {
     return [
       "Wait for the current sync cycle to finish. The dashboard is uploading local lessons, then checking for remote updates.",
     ];
-  if (!syncMeta?.loggedIn)
-    return [
-      "Continue in local-only mode, or reconnect this device when you want encrypted sync available in the dashboard.",
-    ];
-  if (syncMeta.needsReauth)
-    return [
-      "Reconnect this device to restore encrypted sync, then use Retry status here to confirm the session is healthy again.",
-    ];
-  if (!syncMeta.syncEnabled)
-    return [
-      "Use Retry status to check this device again after your account or connection issue is resolved.",
-    ];
-  if (syncMeta.pendingPushCount > 0)
-    return [
-      "Use Sync now to upload the pending local lesson changes and then pull back the latest remote state.",
-    ];
-  return [
-    "No action needed right now. This device is connected and the lesson store looks current.",
-  ];
+  return [syncMeta?.health.nextAction ?? "Checking this device's sync status."];
 }

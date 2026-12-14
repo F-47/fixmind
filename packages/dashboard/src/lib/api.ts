@@ -7,12 +7,13 @@ async function requestOk(
   init?: RequestInit,
   fallback = "Request failed.",
   timeoutMs?: number,
-): Promise<void> {
+): Promise<Response> {
   const response = await fetchWithTimeout(input, init, timeoutMs);
   if (!response.ok) {
     const result = await response.json().catch(() => ({}) as { error?: string });
     throw new Error(result.error ?? fallback);
   }
+  return response;
 }
 
 async function requestJson<T>(
@@ -21,11 +22,7 @@ async function requestJson<T>(
   fallback = "Request failed.",
   timeoutMs?: number,
 ): Promise<T> {
-  const response = await fetchWithTimeout(input, init, timeoutMs);
-  if (!response.ok) {
-    const result = await response.json().catch(() => ({}) as { error?: string });
-    throw new Error(result.error ?? fallback);
-  }
+  const response = await requestOk(input, init, fallback, timeoutMs);
   return response.json() as Promise<T>;
 }
 
@@ -43,7 +40,7 @@ async function fetchWithTimeout(
     return await fetch(input, { ...authenticatedInit, signal: controller.signal });
   } catch (caught) {
     if (caught instanceof DOMException && caught.name === "AbortError") {
-      throw new Error("Sync timed out. Try again.");
+      throw new Error("The request timed out. Try again.");
     }
     throw caught;
   } finally {
@@ -51,9 +48,37 @@ async function fetchWithTimeout(
   }
 }
 
-function withDesktopSession(init: RequestInit = {}): RequestInit {
-  const token = (window as Window & { __FIXMIND_SESSION_TOKEN__?: string })
+const SESSION_TOKEN_KEY = "fixmind.sessionToken";
+let sessionTokenFallback: string | undefined;
+
+export function captureSessionTokenFromUrl(): void {
+  const match = /^#token=([0-9a-f]{64})$/.exec(window.location.hash);
+  if (!match) return;
+  try {
+    window.sessionStorage.setItem(SESSION_TOKEN_KEY, match[1]);
+  } catch {
+    sessionTokenFallback = match[1];
+  }
+  window.history.replaceState(
+    window.history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+}
+
+function currentSessionToken(): string | undefined {
+  const desktopToken = (window as Window & { __FIXMIND_SESSION_TOKEN__?: string })
     .__FIXMIND_SESSION_TOKEN__;
+  if (desktopToken) return desktopToken;
+  try {
+    return window.sessionStorage.getItem(SESSION_TOKEN_KEY) ?? sessionTokenFallback;
+  } catch {
+    return sessionTokenFallback;
+  }
+}
+
+function withDesktopSession(init: RequestInit = {}): RequestInit {
+  const token = currentSessionToken();
   if (!token) return init;
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -101,15 +126,6 @@ export async function downloadExport(format: "json" | "md"): Promise<void> {
 
 export async function resetAllLessons(): Promise<void> {
   await requestOk("/api/reset", { method: "POST" }, "Could not reset lessons.");
-}
-
-export async function syncPull(): Promise<{ pulled: number; applied: number }> {
-  return requestJson<{ pulled: number; applied: number }>(
-    "/api/sync/pull",
-    { method: "POST" },
-    "Could not sync pull lessons.",
-    SYNC_REQUEST_TIMEOUT_MS,
-  );
 }
 
 export async function syncRun(): Promise<{ pushed: number; pulled: number; applied: number }> {

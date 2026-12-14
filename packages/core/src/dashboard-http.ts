@@ -4,6 +4,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { isRecord } from "./utils.js";
 
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy":
+    "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'",
+};
+
 export async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
   let raw = "";
   for await (const chunk of request) {
@@ -54,11 +60,9 @@ function send(
   extraHeaders: Record<string, string> = {},
 ): void {
   response.writeHead(status, {
+    ...SECURITY_HEADERS,
     "Content-Type": contentType,
     "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy":
-      "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'",
     ...extraHeaders,
   });
   response.end(body);
@@ -74,9 +78,7 @@ export function sendDownload(
     "Content-Type": contentType,
     "Content-Disposition": `attachment; filename="${filename}"`,
     "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy":
-      "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'",
+    ...SECURITY_HEADERS,
   });
   response.end(body);
 }
@@ -128,9 +130,7 @@ function serveFile(filePath: string, response: ServerResponse): void {
     "Content-Type": contentType,
     "Cache-Control":
       path.basename(filePath) === "index.html" ? "no-store" : "public, max-age=31536000, immutable",
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy":
-      "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'",
+    ...SECURITY_HEADERS,
   });
   fs.createReadStream(filePath).pipe(response);
 }

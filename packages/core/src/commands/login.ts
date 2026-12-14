@@ -95,17 +95,15 @@ function resolveSupabaseCredentials(options: Record<string, string | boolean>): 
   };
 }
 
+type LoginResult = Awaited<ReturnType<ReturnType<typeof createSyncEngine>["login"]>>;
+
 async function performLogin(
   engine: ReturnType<typeof createSyncEngine>,
   options: Record<string, string | boolean>,
   interactive: boolean,
   supabaseUrl: string,
   supabaseAnonKey: string,
-): Promise<{
-  email: string;
-  entitled: boolean;
-  session: { accessToken: string; refreshToken: string };
-}> {
+): Promise<LoginResult> {
   const usePasswordLogin = Boolean(optionString(options.email) || options["password-login"]);
   const fixedPassphrase = optionString(options.passphrase);
   if (usePasswordLogin) {
@@ -130,28 +128,24 @@ async function loginWithPassword(
   supabaseUrl: string,
   supabaseAnonKey: string,
   fixedPassphrase: string | undefined,
-): Promise<{
-  email: string;
-  entitled: boolean;
-  session: { accessToken: string; refreshToken: string };
-}> {
+): Promise<LoginResult> {
+  const email =
+    optionString(options.email) ??
+    (interactive
+      ? unwrap(await text({ message: "Email", ...common }))
+      : (() => {
+          throw new Error(
+            "Usage: fixmind login --email <email> --password <password> --passphrase <passphrase>",
+          );
+        })());
+  const userPassword =
+    optionString(options.password) ??
+    (interactive
+      ? unwrap(await password({ message: "Password", ...common }))
+      : (() => {
+          throw new Error("--password is required outside an interactive terminal.");
+        })());
   return retryIncorrectPassphrase(interactive, fixedPassphrase, async (passphrase) => {
-    const email =
-      optionString(options.email) ??
-      (interactive
-        ? unwrap(await text({ message: "Email", ...common }))
-        : (() => {
-            throw new Error(
-              "Usage: fixmind login --email <email> --password <password> --passphrase <passphrase>",
-            );
-          })());
-    const userPassword =
-      optionString(options.password) ??
-      (interactive
-        ? unwrap(await password({ message: "Password", ...common }))
-        : (() => {
-            throw new Error("--password is required outside an interactive terminal.");
-          })());
     return engine.login({
       supabaseUrl,
       supabaseAnonKey,
@@ -167,11 +161,7 @@ async function loginWithGithubInteractive(
   supabaseUrl: string,
   supabaseAnonKey: string,
   fixedPassphrase: string | undefined,
-): Promise<{
-  email: string;
-  entitled: boolean;
-  session: { accessToken: string; refreshToken: string };
-}> {
+): Promise<LoginResult> {
   let spinnerHandle = startSpinner("Opening your browser to sign in with GitHub...");
   let fallbackUrl: string | undefined;
   let githubSession: Awaited<ReturnType<typeof engine.loginWithGithub>>;
@@ -212,11 +202,7 @@ async function loginWithGithubNonInteractive(
   supabaseUrl: string,
   supabaseAnonKey: string,
   fixedPassphrase: string | undefined,
-): Promise<{
-  email: string;
-  entitled: boolean;
-  session: { accessToken: string; refreshToken: string };
-}> {
+): Promise<LoginResult> {
   const githubSession = await engine.loginWithGithub({
     supabaseUrl,
     supabaseAnonKey,
@@ -246,11 +232,7 @@ async function completeGithubLogin(
   },
   fixedPassphrase: string | undefined,
   interactive: boolean,
-): Promise<{
-  email: string;
-  entitled: boolean;
-  session: { accessToken: string; refreshToken: string };
-}> {
+): Promise<LoginResult> {
   return retryIncorrectPassphrase(interactive, fixedPassphrase, async (passphrase) =>
     engine.completeGithubLogin({
       supabaseUrl,
@@ -268,8 +250,12 @@ async function runLogout(): Promise<void> {
   const store = createLessonStore();
   try {
     const engine = createSyncEngine(store);
-    engine.logout();
-    console.log("Logged out.");
+    const { revoked } = await engine.logout();
+    console.log(
+      revoked
+        ? "Logged out."
+        : "Logged out on this device. The server session couldn't be ended now; it expires on its own.",
+    );
   } finally {
     store.close();
   }

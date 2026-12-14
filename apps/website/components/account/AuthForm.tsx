@@ -19,8 +19,6 @@ function accountUrl(): string {
 const oauthButtonClassName =
   "inline-flex w-full items-center justify-center gap-2 rounded-lg border border-black/90 bg-[#0d1117] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#161b22] hover:text-white";
 
-// ─── Animated feature item ────────────────────────────────────────────────
-
 function FeatureItem({
   icon,
   title,
@@ -61,7 +59,7 @@ export function AuthForm() {
     if (!supabase) return;
 
     setPending(true);
-    const { error } =
+    const { data, error } =
       mode === "signIn"
         ? await supabase.auth.signInWithPassword({ email, password })
         : await supabase.auth.signUp({
@@ -78,7 +76,7 @@ export function AuthForm() {
       return;
     }
 
-    if (mode === "signUp") {
+    if (mode === "signUp" && !data.session) {
       toast.success("Check your email to confirm your account, then sign in.", {
         icon: <Mail size={16} />,
         duration: 8000,
@@ -110,7 +108,6 @@ export function AuthForm() {
 
   return (
     <>
-      {/* Inline keyframes for feature item animation */}
       <style>{`
         @keyframes fadeUp {
           from { opacity: 0; transform: translateY(10px); }
@@ -124,7 +121,6 @@ export function AuthForm() {
       `}</style>
 
       <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-        {/* Left panel */}
         <div className="relative overflow-hidden rounded-2xl border border-line bg-surface p-7">
           <div
             aria-hidden
@@ -162,7 +158,6 @@ export function AuthForm() {
           </div>
         </div>
 
-        {/* Right panel — form */}
         <div className="rounded-2xl border border-line bg-surface p-7">
           <div className="flex items-center justify-between gap-4">
             <div>

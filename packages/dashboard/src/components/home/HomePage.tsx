@@ -1,20 +1,21 @@
 import { FilterX } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AdvancedFilters } from "@/components/home/AdvancedFilters";
 import { Filters } from "@/components/home/Filters";
 import { Hero } from "@/components/home/Hero";
 import { LessonList } from "@/components/home/LessonList";
-import { Progress } from "@/components/home/Progress";
 import { ReviewInbox } from "@/components/home/ReviewInbox";
 import { Sidebar } from "@/components/home/Sidebar";
 import { SyncStatusCard } from "@/components/home/SyncStatusCard";
 import { cn } from "@/components/shared/cn";
+import { ProgressChart } from "@/components/shared/ProgressChart";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { formatToolName, formatWeek, weekStartOf } from "@/lib/format";
 import {
   DEFAULT_LESSON_FILTERS,
   filterLessons,
+  hasActiveAdvancedFilters,
   type LessonFilterState,
 } from "@/lib/lesson-filters";
 
@@ -35,17 +36,7 @@ export function HomePage() {
   const [filters, setFilters] = useState<LessonFilterState>(DEFAULT_LESSON_FILTERS);
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [confirmingReset, setConfirmingReset] = useState(false);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
-  const resetDialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    if (confirmingReset) {
-      if (!resetDialogRef.current?.open) resetDialogRef.current?.showModal();
-    } else {
-      resetDialogRef.current?.close();
-    }
-  }, [confirmingReset]);
 
   useEffect(() => {
     void loadDashboardData();
@@ -54,18 +45,7 @@ export function HomePage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing any filter invalidates the current page
   useEffect(() => {
     setPage(1);
-  }, [
-    filters.client,
-    filters.concept,
-    filters.date,
-    filters.learningState,
-    filters.pattern,
-    filters.query,
-    filters.status,
-    filters.understanding,
-    filters.file,
-    selectedWeek,
-  ]);
+  }, [filters, selectedWeek]);
 
   const lessonCorpus = data?.lessons ?? [];
   const filteredLessons = useMemo(
@@ -118,16 +98,9 @@ export function HomePage() {
   const hasLessons = data.summary.total > 0;
   const hasDueLessons = data.due.length > 0;
   const totalPages = Math.max(1, Math.ceil(filteredLessons.length / PAGE_SIZE));
-  const pageLessons = filteredLessons.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const hasAdvancedFilters =
-    filters.learningState !== "all" ||
-    filters.understanding !== "all" ||
-    filters.status !== "all" ||
-    filters.client !== "all" ||
-    filters.concept ||
-    filters.pattern ||
-    filters.file ||
-    filters.date !== "all";
+  const currentPage = Math.min(page, totalPages);
+  const pageLessons = filteredLessons.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const hasAdvancedFilters = hasActiveAdvancedFilters(filters);
   const hasAnyFilters = Boolean(filters.query || hasAdvancedFilters || selectedWeek);
   const resetAllFilters = () => {
     setFilters(DEFAULT_LESSON_FILTERS);
@@ -147,8 +120,6 @@ export function HomePage() {
           onOpen={(lesson, review) =>
             navigate(`/lessons/${encodeURIComponent(lesson.id)}${review ? "?review=1" : ""}`)
           }
-          maxVisible={3}
-          compact
         />
       )}
 
@@ -170,7 +141,7 @@ export function HomePage() {
             </button>
           )}
         </div>
-        <Progress
+        <ProgressChart
           data={data.progress}
           selectedWeek={selectedWeek}
           onSelectWeek={(weekStart) =>
@@ -218,10 +189,12 @@ export function HomePage() {
                 <AdvancedFilters
                   state={filters}
                   setState={setFilters}
-                  modelOptions={modelFilters}
-                  conceptOptions={conceptOptions}
-                  patternOptions={patternOptions}
-                  fileOptions={fileOptions}
+                  options={{
+                    models: modelFilters,
+                    concepts: conceptOptions,
+                    patterns: patternOptions,
+                    files: fileOptions,
+                  }}
                   open={advancedFiltersOpen}
                   onToggleOpen={setAdvancedFiltersOpen}
                 />
@@ -238,26 +211,17 @@ export function HomePage() {
           <LessonList
             pageLessons={pageLessons}
             query={filters.query}
-            page={page}
+            page={currentPage}
             totalPages={totalPages}
-            onPrev={() => setPage((current) => current - 1)}
-            onNext={() => setPage((current) => current + 1)}
+            onPageChange={setPage}
             onOpen={(lesson, review) =>
               navigate(`/lessons/${encodeURIComponent(lesson.id)}${review ? "?review=1" : ""}`)
             }
-            onDelete={(lessonId) => void removeLesson(lessonId)}
+            onDelete={removeLesson}
           />
         </div>
 
-        <Sidebar
-          data={data}
-          resetDialogRef={resetDialogRef}
-          setConfirmingReset={setConfirmingReset}
-          resetAll={async () => {
-            await resetAll();
-            setConfirmingReset(false);
-          }}
-        />
+        <Sidebar data={data} resetAll={resetAll} />
       </div>
     </main>
   );

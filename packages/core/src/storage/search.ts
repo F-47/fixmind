@@ -107,8 +107,6 @@ export function searchLessons(
     ).map(lessonFromRow);
   }
 
-  const sql = options.includeSuperseded
-    ? `SELECT * FROM lessons WHERE (${textWhere}) ORDER BY created_at DESC`
-    : `SELECT * FROM lessons WHERE (${textWhere}) AND status != 'superseded' ORDER BY created_at DESC`;
+  const sql = `SELECT * FROM lessons WHERE (${textWhere})${statusFilter} ORDER BY created_at DESC`;
   return (db.prepare(sql).all(...patterns) as unknown as LessonRow[]).map(lessonFromRow);
 }

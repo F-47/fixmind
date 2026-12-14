@@ -153,6 +153,10 @@ export function CodeBlock({ value, compareWith, kind, label, filesChanged = [] }
   }, [value, compareWith, kind]);
 
   const markClass = kind === "bad" ? BAD_MARK_CLASS : GOOD_MARK_CLASS;
+  const renderedLines = useMemo(
+    () => lines.map((line) => renderLine(line, lang, markClass)),
+    [lines, lang, markClass],
+  );
 
   return (
     <div className="overflow-hidden border border-line">
@@ -165,15 +169,13 @@ export function CodeBlock({ value, compareWith, kind, label, filesChanged = [] }
         {label}
       </div>
       <pre className="m-0 h-full overflow-auto bg-surface py-2 font-mono text-xs leading-relaxed text-ink">
-        {lines.map((line, index) => (
+        {renderedLines.map((html, index) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: rendered code lines are immutable and may contain duplicate text
-            key={`${index}:${line}`}
+            key={index}
             className="px-4 whitespace-pre-wrap"
             // biome-ignore lint/security/noDangerouslySetInnerHtml: renders highlight.js output built from escaped code text
-            dangerouslySetInnerHTML={{
-              __html: renderLine(line, lang, markClass),
-            }}
+            dangerouslySetInnerHTML={{ __html: html }}
           />
         ))}
       </pre>

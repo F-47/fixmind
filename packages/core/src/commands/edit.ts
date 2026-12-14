@@ -1,15 +1,15 @@
 import { stdin, stdout } from "node:process";
 import { intro, note, outro } from "@clack/prompts";
 import { common, optionString, parseList } from "../cli-utils.js";
-import type { Lessons } from "../lessons/index.js";
-import type { LessonStore } from "../storage/index.js";
-import type { Lesson, LessonInput, Understanding } from "../types.js";
+import { type Lessons, parseUnderstanding } from "../lessons/index.js";
+import type { LessonReader } from "../storage/index.js";
+import type { Lesson, LessonInput } from "../types.js";
 import { findLesson } from "./find-lesson.js";
 import { createLessonFieldReader } from "./lesson-fields.js";
 import type { CommandDefinition } from "./registry.js";
 
 async function editLesson(
-  store: LessonStore,
+  store: LessonReader,
   lessons: Lessons,
   idOrPrefix: string,
   options: Record<string, string | boolean>,
@@ -119,18 +119,6 @@ function readList(
   current: string[],
 ): Promise<string | undefined> {
   return reader.optional(option, `${label} (comma-separated)`, current.join(", "));
-}
-
-function parseUnderstanding(rawUnderstanding: string): Understanding {
-  if (
-    rawUnderstanding === "understood" ||
-    rawUnderstanding === "partial" ||
-    rawUnderstanding === "copied_blindly" ||
-    rawUnderstanding === "unknown"
-  ) {
-    return rawUnderstanding;
-  }
-  throw new Error("--understanding must be understood, partial, copied_blindly, or unknown.");
 }
 
 export const editCommand: CommandDefinition = {

@@ -34,8 +34,8 @@ export function useSessionQuery() {
 
 export function useEntitlementQuery(userId: string | null | undefined) {
   return useQuery({
-    queryKey: userId ? queryKeys.entitlement(userId) : ["entitlement", "none"],
-    queryFn: () => getEntitlement(userId),
+    queryKey: queryKeys.entitlement(userId ?? "none"),
+    queryFn: getEntitlement,
     enabled: Boolean(userId && supabaseConfigured),
     staleTime: 60_000,
     gcTime: 10 * 60_000,
@@ -44,7 +44,7 @@ export function useEntitlementQuery(userId: string | null | undefined) {
 
 export function useLessonCountQuery(userId: string | null | undefined) {
   return useQuery({
-    queryKey: userId ? queryKeys.lessonCount(userId) : ["lesson-count", "none"],
+    queryKey: queryKeys.lessonCount(userId ?? "none"),
     queryFn: () => getLessonCount(userId),
     enabled: Boolean(userId && supabaseConfigured),
     staleTime: 60_000,
@@ -58,12 +58,13 @@ async function getSession() {
   return data.session;
 }
 
-async function getEntitlement(userId: string | null | undefined) {
-  if (!supabase || !userId) return null;
-  const { data } = await supabase
+async function getEntitlement(): Promise<Entitlement | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
     .from("entitlements")
     .select("plan, status, current_period_end")
     .maybeSingle();
+  if (error) throw error;
   return data
     ? {
         plan: data.plan,
@@ -75,10 +76,11 @@ async function getEntitlement(userId: string | null | undefined) {
 
 async function getLessonCount(userId: string | null | undefined) {
   if (!supabase || !userId) return 0;
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from("lessons_sync")
     .select("lesson_id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("deleted", false);
+  if (error) throw error;
   return count ?? 0;
 }

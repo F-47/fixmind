@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { readConfig, writeConfig } from "../src/config.js";
+import { readConfig, setCaptureMode } from "../src/config.js";
 import { buildMcpInstructions } from "../src/mcp-instructions.js";
 
 test("config defaults to strict capture mode", () => {
@@ -12,7 +12,6 @@ test("config defaults to strict capture mode", () => {
   try {
     const config = readConfig(filePath);
     assert.equal(config.captureMode, "strict");
-    assert.equal(config.reviewIntervalsDays.understood, 7);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
@@ -22,15 +21,27 @@ test("config writes and reads balanced capture mode", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-config-balanced-"));
   const filePath = path.join(home, "config.json");
   try {
-    writeConfig(
-      {
-        version: 1,
-        reviewIntervalsDays: { understood: 7, partial: 3, copied_blindly: 1 },
-        captureMode: "balanced",
-      },
-      filePath,
-    );
+    setCaptureMode("balanced", filePath);
     assert.equal(readConfig(filePath).captureMode, "balanced");
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("changing the capture mode keeps other keys and refuses to overwrite a broken file", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-config-update-"));
+  const filePath = path.join(home, "config.json");
+  try {
+    fs.writeFileSync(filePath, JSON.stringify({ captureMode: "strict", custom: 1 }));
+    setCaptureMode("balanced", filePath);
+    assert.deepEqual(JSON.parse(fs.readFileSync(filePath, "utf8")), {
+      captureMode: "balanced",
+      custom: 1,
+    });
+
+    fs.writeFileSync(filePath, "{broken");
+    assert.throws(() => setCaptureMode("strict", filePath), /isn't valid JSON/);
+    assert.equal(fs.readFileSync(filePath, "utf8"), "{broken");
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }

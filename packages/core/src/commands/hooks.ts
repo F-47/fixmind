@@ -23,6 +23,11 @@ export const hooksCommand: CommandDefinition = {
       return;
     }
 
+    if (scope === "user") {
+      throw new Error(
+        "Cursor only reads rule files from a project's .cursor/rules folder. Run this inside the project with --scope project.",
+      );
+    }
     const result = configureCursorMemoryRule({ scope });
     console.log(`Cursor memory rule: ${result.status} - ${result.filePath}`);
   },

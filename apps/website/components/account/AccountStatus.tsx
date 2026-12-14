@@ -17,7 +17,12 @@ import Link from "next/link";
 import { InfoPill } from "@/components/ui/InfoPill";
 import { cn } from "@/lib/cn";
 import { supabase } from "@/lib/supabase";
-import { isEntitlementActive, useEntitlementQuery, useLessonCountQuery } from "@/services/queries";
+import {
+  type Entitlement,
+  isEntitlementActive,
+  useEntitlementQuery,
+  useLessonCountQuery,
+} from "@/services/queries";
 import { CommandCard } from "./CommandCard";
 import { ManageSubscriptionLink } from "./ManageSubscriptionLink";
 
@@ -94,6 +99,58 @@ function BillingCard({
   );
 }
 
+type PlanState = "loading" | "error" | "active" | "free" | "pastDue" | "inactive";
+
+const PLAN_COPY: Record<
+  PlanState,
+  { pill: string; title: string; body: string; planLabel: string }
+> = {
+  loading: {
+    pill: "Loading",
+    title: "Checking your plan...",
+    body: "Loading your subscription details.",
+    planLabel: "Checking...",
+  },
+  error: {
+    pill: "Unknown",
+    title: "Couldn't check your plan",
+    body: "We couldn't reach the account service. Refresh the page to try again. Your local lessons are unaffected.",
+    planLabel: "Unknown",
+  },
+  active: {
+    pill: "Active",
+    title: "{plan} plan active",
+    body: "Encrypted sync is enabled for this account.",
+    planLabel: "{plan} plan",
+  },
+  free: {
+    pill: "Free",
+    title: "Free plan active",
+    body: "You can use fixmind locally on this machine without a subscription.",
+    planLabel: "Free local-only use",
+  },
+  pastDue: {
+    pill: "Inactive",
+    title: "Payment needs attention",
+    body: "Sync is paused until your payment method is updated. Your local lessons are unaffected.",
+    planLabel: "{plan} plan expired",
+  },
+  inactive: {
+    pill: "Inactive",
+    title: "No active paid plan",
+    body: "Your previous plan is no longer active. This account still works locally. Upgrade again if you want sync.",
+    planLabel: "{plan} plan expired",
+  },
+};
+
+function planState(loading: boolean, failed: boolean, entitlement: Entitlement | null): PlanState {
+  if (loading) return "loading";
+  if (failed) return "error";
+  if (entitlement === null) return "free";
+  if (entitlement.status === "past_due") return "pastDue";
+  return isEntitlementActive(entitlement) ? "active" : "inactive";
+}
+
 export function AccountStatus({ session }: { session: Session }) {
   const entitlementQuery = useEntitlementQuery(session.user.id);
   const lessonCountQuery = useLessonCountQuery(session.user.id);
@@ -101,37 +158,10 @@ export function AccountStatus({ session }: { session: Session }) {
   const lessonCount = lessonCountQuery.data;
 
   const email = session.user.email ?? "";
-  const state = entitlementQuery.isLoading
-    ? "loading"
-    : entitlement === null
-      ? "free"
-      : isEntitlementActive(entitlement)
-        ? "active"
-        : "inactive";
+  const state = planState(entitlementQuery.isLoading, entitlementQuery.isError, entitlement);
   const planName = entitlement?.plan ? capitalize(entitlement.plan) : "Free";
-  const pastDue = state === "inactive" && entitlement?.status === "past_due";
+  const copy = PLAN_COPY[state];
   const syncEnabled = state === "active";
-
-  const statusTitle =
-    state === "loading"
-      ? "Checking your plan..."
-      : state === "active"
-        ? `${planName} plan active`
-        : state === "free"
-          ? "Free plan active"
-          : pastDue
-            ? "Payment needs attention"
-            : "No active paid plan";
-  const statusBody =
-    state === "loading"
-      ? "Loading your subscription details."
-      : state === "active"
-        ? "Encrypted sync is enabled for this account."
-        : state === "free"
-          ? "You can use fixmind locally on this machine without a subscription."
-          : pastDue
-            ? "Sync is paused until your payment method is updated. Your local lessons are unaffected."
-            : "Your previous plan is no longer active. This account still works locally. Upgrade again if you want sync.";
   const lessonCountLabel = syncEnabled
     ? lessonCount === undefined
       ? "Loading lessons..."
@@ -147,17 +177,11 @@ export function AccountStatus({ session }: { session: Session }) {
       <div className="relative">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <InfoPill tone={state === "active" ? "good" : "default"}>
-              {state === "active"
-                ? "Active"
-                : state === "free"
-                  ? "Free"
-                  : state === "loading"
-                    ? "Loading"
-                    : "Inactive"}
-            </InfoPill>
-            <h2 className="mt-4 font-display text-2xl font-semibold text-ink">{statusTitle}</h2>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{statusBody}</p>
+            <InfoPill tone={syncEnabled ? "good" : "default"}>{copy.pill}</InfoPill>
+            <h2 className="mt-4 font-display text-2xl font-semibold text-ink">
+              {copy.title.replace("{plan}", planName)}
+            </h2>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{copy.body}</p>
           </div>
           <button
             type="button"
@@ -169,7 +193,6 @@ export function AccountStatus({ session }: { session: Session }) {
           </button>
         </div>
 
-        {/* Stat cards with icons */}
         <div
           className={cn(
             "mt-6 grid gap-3",
@@ -180,14 +203,8 @@ export function AccountStatus({ session }: { session: Session }) {
           <StatCard
             icon={<CreditCard size={14} />}
             label="Plan"
-            value={
-              state === "active"
-                ? `${planName} plan`
-                : state === "free"
-                  ? "Free local-only use"
-                  : `${planName} plan expired`
-            }
-            accent={state === "active"}
+            value={copy.planLabel.replace("{plan}", planName)}
+            accent={syncEnabled}
           />
           <StatCard
             icon={<BookOpen size={14} />}
@@ -225,10 +242,10 @@ export function AccountStatus({ session }: { session: Session }) {
           </InfoPill>
         </div>
 
-        {(state === "active" || state === "inactive") && (
+        {(syncEnabled || state === "pastDue" || state === "inactive") && (
           <BillingCard
-            active={state === "active"}
-            pastDue={pastDue}
+            active={syncEnabled}
+            pastDue={state === "pastDue"}
             periodEnd={entitlement?.currentPeriodEnd}
           />
         )}
@@ -289,10 +306,8 @@ export function AccountStatus({ session }: { session: Session }) {
               />
             </div>
           </div>
-        ) : (
-          /* Upgrade CTA with shimmer */
+        ) : state === "error" || state === "loading" ? null : (
           <div className="relative mt-6 overflow-hidden rounded-xl border border-accent/20 bg-gradient-to-br from-accent/10 via-surface/80 to-surface p-5">
-            {/* Animated shimmer overlay */}
             <div
               aria-hidden
               className="cta-shimmer pointer-events-none absolute inset-0 rounded-xl opacity-60"

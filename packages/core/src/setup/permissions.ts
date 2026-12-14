@@ -1,10 +1,42 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isRecord, resolveScopeDirectory } from "./shared.js";
+import { isRecord } from "../utils.js";
+import { resolveScopeDirectory } from "./shared.js";
 import type { SetupOptions, SetupScope } from "./types.js";
 
-const FIXMIND_SAVE_TOOL = "mcp__fixmind__save_lesson";
+export const FIXMIND_SAVE_TOOL = "mcp__fixmind__save_lesson";
+
+export type ClaudePermissionState = "enabled" | "missing" | "invalid";
+
+function claudeSettingsPath(
+  homeDirectory: string,
+  projectDirectory: string,
+  scope: SetupScope,
+): string {
+  return path.join(
+    resolveScopeDirectory(homeDirectory, projectDirectory, scope),
+    ".claude",
+    "settings.json",
+  );
+}
+
+export function claudePermissionState(
+  homeDirectory: string,
+  projectDirectory: string,
+  scope: SetupScope,
+): ClaudePermissionState {
+  const filePath = claudeSettingsPath(homeDirectory, projectDirectory, scope);
+  if (!fs.existsSync(filePath)) return "missing";
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    const permissions = isRecord(parsed) && isRecord(parsed.permissions) ? parsed.permissions : {};
+    const allow = Array.isArray(permissions.allow) ? permissions.allow : [];
+    return allow.includes(FIXMIND_SAVE_TOOL) ? "enabled" : "missing";
+  } catch {
+    return "invalid";
+  }
+}
 
 export interface PermissionResult {
   client: "claude";
@@ -36,11 +68,8 @@ function configureClaudePermissions(
   scope: SetupScope,
   dryRun: boolean,
 ): PermissionResult {
-  const directory = path.join(
-    resolveScopeDirectory(homeDirectory, projectDirectory, scope),
-    ".claude",
-  );
-  const filePath = path.join(directory, "settings.json");
+  const filePath = claudeSettingsPath(homeDirectory, projectDirectory, scope);
+  const directory = path.dirname(filePath);
   let config: Record<string, unknown> = {};
   if (fs.existsSync(filePath)) {
     try {

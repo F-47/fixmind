@@ -8,8 +8,9 @@ export const listCommand: CommandDefinition = {
   run: ({ options, store }) => {
     const includeSuperseded = Boolean(options["include-superseded"]);
     const lessons = store
-      .list(numberOption(options.limit, 20))
-      .filter((lesson) => includeSuperseded || lesson.status !== "superseded");
+      .list(Number.MAX_SAFE_INTEGER)
+      .filter((lesson) => includeSuperseded || lesson.status !== "superseded")
+      .slice(0, numberOption(options.limit, 20));
     console.log(formatLessonList(lessons));
   },
 };

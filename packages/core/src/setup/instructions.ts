@@ -63,7 +63,7 @@ export function configureInstructions(options: SetupOptions): InstructionResult[
 
 // Returns the file that should receive the Fixmind instruction block for a
 // client, or undefined when the client has no instruction file for the chosen
-// scope (VS Code, Copilot CLI, and Pi only read project-scope instructions).
+// scope (Cursor, VS Code, Copilot CLI, and Pi only read project-scope instruction files).
 export function instructionFilePath(
   client: SupportedClient,
   homeDirectory: string,
@@ -89,14 +89,35 @@ export function instructionFilePath(
   if (client === "pi") {
     return scope === "project" ? path.join(projectDirectory, "AGENTS.md") : undefined;
   }
-  if (client === "codex") return path.join(directory, "AGENTS.md");
-  return path.join(directory, ".cursor", "rules", "fixmind.mdc");
+  if (client === "codex") {
+    return scope === "user"
+      ? path.join(homeDirectory, ".codex", "AGENTS.md")
+      : path.join(directory, "AGENTS.md");
+  }
+  return scope === "project" ? path.join(directory, ".cursor", "rules", "fixmind.mdc") : undefined;
 }
 
-function notSupportedInstructionDetail(client: "vscode" | "copilot" | "pi"): string {
-  return client === "pi"
-    ? "Pi reads AGENTS.md from the project; rerun setup with --scope project to write Fixmind instructions."
-    : "This client reads .github/copilot-instructions.md from the project; rerun setup with --scope project to write Fixmind instructions.";
+function instructionMarker(client: SupportedClient): string {
+  return client === "cursor" ? "alwaysApply: true" : `${INSTRUCTION_MARKER}:start`;
+}
+
+export function hasInstructions(
+  client: SupportedClient,
+  homeDirectory: string,
+  projectDirectory: string,
+  scope: SetupScope,
+): boolean {
+  const filePath = instructionFilePath(client, homeDirectory, projectDirectory, scope);
+  if (!filePath || !fs.existsSync(filePath)) return false;
+  return fs.readFileSync(filePath, "utf8").includes(instructionMarker(client));
+}
+
+function notSupportedInstructionDetail(client: SupportedClient): string {
+  if (client === "pi")
+    return "Pi reads AGENTS.md from the project; rerun setup with --scope project to write Fixmind instructions.";
+  if (client === "cursor")
+    return "Cursor keeps user-wide rules in Settings > Rules, not in a file; rerun setup with --scope project to write .cursor/rules/fixmind.mdc.";
+  return "This client reads .github/copilot-instructions.md from the project; rerun setup with --scope project to write Fixmind instructions.";
 }
 
 function injectInstruction(
@@ -112,15 +133,13 @@ function injectInstruction(
       client,
       status: "not_supported",
       filePath: "",
-      detail: notSupportedInstructionDetail(client as "vscode" | "copilot" | "pi"),
+      detail: notSupportedInstructionDetail(client),
     };
   }
   const block = instructionBlock(client);
-  const marker = client === "cursor" ? "alwaysApply: true" : `${INSTRUCTION_MARKER}:start`;
-
   const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
 
-  if (existing.includes(marker)) {
+  if (existing.includes(instructionMarker(client))) {
     return { client, status: "already_configured", filePath };
   }
 

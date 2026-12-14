@@ -1,11 +1,11 @@
 import { optionString } from "../cli-utils.js";
 import type { Lessons } from "../lessons/index.js";
-import type { LessonStore } from "../storage/index.js";
+import type { LessonReader } from "../storage/index.js";
 import { findLesson } from "./find-lesson.js";
 import type { CommandDefinition } from "./registry.js";
 
 function supersedeLesson(
-  store: LessonStore,
+  store: LessonReader,
   lessons: Lessons,
   oldIdPrefix: string,
   newIdPrefix: string,

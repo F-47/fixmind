@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { DOCS, extractDocOutline } from "@/components/docs/docs-data";
 import { searchDocs } from "@/components/docs/docs-search";
 import { cn } from "@/lib/cn";
+import { elementForHash, useLocationHash } from "@/lib/scroll";
 import { trackUmamiEvent } from "@/lib/umami";
 
 const DocContent = lazy(() =>
@@ -33,16 +34,7 @@ export default function Docs({ initialDocId }: DocsPageProps) {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [hash, setHash] = useState(() =>
-    typeof window === "undefined" ? "" : window.location.hash,
-  );
-
-  useEffect(() => {
-    const onHashChange = () => setHash(window.location.hash);
-    onHashChange();
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+  const hash = useLocationHash();
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(searchQuery), 180);
@@ -64,11 +56,7 @@ export default function Docs({ initialDocId }: DocsPageProps) {
   useEffect(() => {
     if (!hash) return;
 
-    const scrollToHash = () => {
-      const id = decodeURIComponent(hash.replace(/^#/, ""));
-      const target = document.getElementById(id);
-      if (target) target.scrollIntoView({ block: "start" });
-    };
+    const scrollToHash = () => elementForHash(hash)?.scrollIntoView({ block: "start" });
 
     const timeout = window.setTimeout(() => {
       scrollToHash();
@@ -212,7 +200,7 @@ export default function Docs({ initialDocId }: DocsPageProps) {
                 <Link
                   href={`/docs/${doc.id}`}
                   data-umami-event="docs_sidebar_doc"
-                  data-umami-doc-id={doc.id}
+                  data-umami-event-doc={doc.id}
                   className={cn(
                     "flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
                     isActive
@@ -235,26 +223,7 @@ export default function Docs({ initialDocId }: DocsPageProps) {
               On this page
               <span className="ml-2 text-accent">({outline.length})</span>
             </summary>
-            <nav className="mt-4 space-y-1.5">
-              {outline.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/docs/${activeDoc.id}#${item.id}`}
-                  data-umami-event="docs_outline_jump"
-                  data-umami-doc-id={activeDoc.id}
-                  data-umami-section-id={item.id}
-                  className={cn(
-                    "block rounded-md px-2 py-1.5 text-sm transition-colors",
-                    item.level === 3 ? "pl-4 text-[13px]" : "text-sm",
-                    hash === `#${item.id}`
-                      ? "bg-accent/10 text-ink"
-                      : "text-muted hover:bg-surface-2 hover:text-ink",
-                  )}
-                >
-                  {item.title}
-                </Link>
-              ))}
-            </nav>
+            <OutlineLinks docId={activeDoc.id} outline={outline} hash={hash} />
           </details>
         )}
         <Suspense fallback={<DocContentFallback />}>
@@ -273,29 +242,7 @@ export default function Docs({ initialDocId }: DocsPageProps) {
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
               On this page
             </p>
-            <nav className="mt-4 space-y-1.5">
-              {outline.map((item) => {
-                const isActive = hash === `#${item.id}`;
-                return (
-                  <Link
-                    key={item.id}
-                    href={`/docs/${activeDoc.id}#${item.id}`}
-                    data-umami-event="docs_outline_jump"
-                    data-umami-doc-id={activeDoc.id}
-                    data-umami-section-id={item.id}
-                    className={cn(
-                      "block rounded-md px-2 py-1.5 text-sm transition-colors",
-                      item.level === 3 ? "pl-4 text-[13px]" : "text-sm",
-                      isActive
-                        ? "bg-accent/10 text-ink"
-                        : "text-muted hover:bg-surface-2 hover:text-ink",
-                    )}
-                  >
-                    {item.title}
-                  </Link>
-                );
-              })}
-            </nav>
+            <OutlineLinks docId={activeDoc.id} outline={outline} hash={hash} />
           </div>
         </aside>
       )}
@@ -328,5 +275,38 @@ function DocContentFallback() {
       <div className="h-4 w-5/6 rounded bg-surface-2" />
       <div className="mt-8 h-48 rounded-2xl border border-line bg-surface-2/60" />
     </div>
+  );
+}
+
+function OutlineLinks({
+  docId,
+  outline,
+  hash,
+}: {
+  docId: string;
+  outline: ReturnType<typeof extractDocOutline>;
+  hash: string;
+}) {
+  return (
+    <nav className="mt-4 space-y-1.5">
+      {outline.map((item) => (
+        <Link
+          key={item.id}
+          href={`/docs/${docId}#${item.id}`}
+          data-umami-event="docs_outline_jump"
+          data-umami-event-doc={docId}
+          data-umami-event-section={item.id}
+          className={cn(
+            "block rounded-md px-2 py-1.5 text-sm transition-colors",
+            item.level === 3 ? "pl-4 text-[13px]" : "text-sm",
+            hash === `#${item.id}`
+              ? "bg-accent/10 text-ink"
+              : "text-muted hover:bg-surface-2 hover:text-ink",
+          )}
+        >
+          {item.title}
+        </Link>
+      ))}
+    </nav>
   );
 }
