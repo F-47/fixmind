@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
 
 export function LessonDeleteControl({
@@ -15,9 +16,10 @@ export function LessonDeleteControl({
     <>
       <button
         type="button"
-        className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] uppercase tracking-[.2em] text-muted hover:text-danger"
+        className="inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-danger"
         onClick={onRequest}
       >
+        <Trash2 className="size-4" />
         Delete lesson
       </button>
       <ConfirmDeleteDialog open={confirming} onCancel={onCancel} onConfirm={onConfirm} />

@@ -29,6 +29,7 @@ function syncMetaFromError(caught: unknown, previous?: SyncMeta | null): SyncMet
     lastPulledAt: previous?.lastPulledAt,
     lastSuccessfulSyncAt: previous?.lastSuccessfulSyncAt,
     pendingPushCount: previous?.pendingPushCount ?? 0,
+    checkError: message,
     lastSyncError: message,
     health: {
       state: "unavailable",

@@ -1,3 +1,5 @@
+import { cn } from "@/components/shared/cn";
+import { dangerButton, dialogPanel, secondaryButton } from "@/components/shared/controlStyles";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useModalDialog } from "@/hooks/useModalDialog";
 
@@ -20,7 +22,7 @@ export function ConfirmDeleteDialog({ open, onCancel, onConfirm }: Props) {
     // biome-ignore lint/a11y/useKeyWithClickEvents: the native dialog already supports keyboard dismissal
     <dialog
       ref={dialogRef}
-      className="fixed top-1/2 left-1/2 z-50 w-[min(420px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 border border-line bg-page p-6 text-ink shadow-[0_40px_100px_-30px_rgba(0,0,0,0.7)]"
+      className={cn(dialogPanel, "w-[min(420px,calc(100vw-32px))]")}
       onClose={cancel}
       onClick={(event) => {
         event.stopPropagation();
@@ -33,18 +35,14 @@ export function ConfirmDeleteDialog({ open, onCancel, onConfirm }: Props) {
           {deletion.error}
         </p>
       )}
-      <div className="mt-6 flex justify-end gap-5 font-mono text-[11px] uppercase tracking-[.2em]">
-        <button
-          type="button"
-          className="cursor-pointer border-0 bg-transparent p-0 text-muted hover:text-ink"
-          onClick={cancel}
-        >
+      <div className="mt-6 flex justify-end gap-2">
+        <button type="button" className={secondaryButton} onClick={cancel}>
           Cancel
         </button>
         <button
           type="button"
           disabled={deletion.running}
-          className="cursor-pointer border-0 bg-transparent p-0 font-bold text-danger hover:underline disabled:cursor-wait disabled:opacity-60"
+          className={dangerButton}
           onClick={() => void deletion.run(onConfirm)}
         >
           {deletion.running ? "Deleting…" : "Delete"}

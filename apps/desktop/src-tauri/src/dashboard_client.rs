@@ -10,13 +10,15 @@ use crate::{DASHBOARD_HOST, DASHBOARD_PORT, SESSION_TOKEN, SHUTTING_DOWN};
 const DUE_POLL_FIRST: Duration = Duration::from_secs(60);
 const DUE_POLL_INTERVAL: Duration = Duration::from_secs(15 * 60);
 
+#[cfg(debug_assertions)]
 fn dashboard_ready() -> bool {
-    let Some(body) = http_get("/api/health") else {
+    let Some(body) = http_get("/api/health", None) else {
         return false;
     };
     is_fixmind_health_body(&body)
 }
 
+#[cfg(any(debug_assertions, test))]
 fn is_fixmind_health_body(body: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(body)
         .ok()
@@ -29,7 +31,7 @@ pub(crate) fn poll_due_reviews(app: tauri::AppHandle) {
     std::thread::sleep(DUE_POLL_FIRST);
     let mut last_due: Option<u64> = None;
     while !SHUTTING_DOWN.load(Ordering::Acquire) {
-        if dashboard_ready() {
+        if dashboard_started() {
             if let Some(due) = fetch_due_count() {
                 let should_notify = due > 0 && last_due.map(|last| due > last).unwrap_or(true);
                 if should_notify {
@@ -51,12 +53,13 @@ pub(crate) fn poll_due_reviews(app: tauri::AppHandle) {
 }
 
 fn fetch_due_count() -> Option<u64> {
-    let body = http_get("/api/dashboard?limit=1")?;
+    let session_token = SESSION_TOKEN.lock().ok()?.clone();
+    let body = http_get("/api/dashboard?limit=1", Some(&session_token))?;
     let value: serde_json::Value = serde_json::from_str(&body).ok()?;
     value.get("summary")?.get("due")?.as_u64()
 }
 
-fn http_get(path: &str) -> Option<String> {
+fn http_get(path: &str, session_token: Option<&str>) -> Option<String> {
     if DASHBOARD_PORT.load(Ordering::Acquire) == 0 {
         return None;
     }
@@ -65,8 +68,7 @@ fn http_get(path: &str) -> Option<String> {
     stream
         .set_write_timeout(Some(Duration::from_secs(5)))
         .ok()?;
-    let authorization = SESSION_TOKEN
-        .get()
+    let authorization = session_token
         .map(|token| format!("Authorization: Bearer {token}\r\n"))
         .unwrap_or_default();
     let request = format!(

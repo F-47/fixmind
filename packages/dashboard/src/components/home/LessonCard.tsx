@@ -1,8 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
-import { cn } from "@/components/shared/cn";
-import { formatDate, statusColor, statusLabel } from "@/lib/format";
+import { LessonMeta } from "@/components/shared/LessonMeta";
 import type { DashboardLesson } from "@/lib/types";
 
 interface Props {
@@ -18,13 +17,13 @@ export function LessonCard({ lesson, onOpen, onDelete }: Props) {
     <>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the title button is the keyboard path; the card click is a larger mouse target */}
       <article
-        className="group cursor-pointer border-t border-line py-5 first:border-t-0 first:pt-0"
+        className="group cursor-pointer border-t border-line px-5 py-4 transition-colors first:border-t-0 hover:bg-surface-2"
         onClick={() => onOpen(lesson, false)}
       >
-        <h3 className="font-serif text-xl font-semibold tracking-tight transition group-hover:text-accent">
+        <h3 className="text-lg leading-snug font-semibold tracking-tight transition-colors group-hover:text-accent">
           <button
             type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit] text-inherit"
+            className="text-left"
             onClick={(event) => {
               event.stopPropagation();
               onOpen(lesson, false);
@@ -33,33 +32,21 @@ export function LessonCard({ lesson, onOpen, onDelete }: Props) {
             {lesson.title}
           </button>
         </h3>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
+        <p className="mt-1 max-w-[90ch] text-sm leading-relaxed text-muted">
           {lesson.displayTakeaway}
         </p>
-        <div className="mt-3 flex items-center justify-between">
-          <div className="flex flex-wrap items-center font-mono text-[11px] text-muted gap-x-2 gap-y-1.5">
-            <span
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[.15em]",
-                statusColor(lesson.understanding),
-              )}
-            >
-              {statusLabel(lesson.understanding)}
-            </span>
-            <span className="h-4 w-px bg-line" />
-            <span className="text-accent">{formatDate(lesson.createdAt)}</span>
-            <span className="h-4 w-px bg-line" />
-            <span>{lesson.tool}</span>
-          </div>
+        <div className="mt-2 flex items-center justify-between gap-4 text-[13px] text-muted">
+          <LessonMeta lesson={lesson} />
           <button
             type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 opacity-0 transition group-hover:opacity-100 hover:text-danger"
+            aria-label={`Delete ${lesson.title}`}
+            className="-m-2 p-2 transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
             onClick={(event) => {
               event.stopPropagation();
               setConfirmingDelete(true);
             }}
           >
-            <Trash2 className="size-3.5" />
+            <Trash2 className="size-4" />
           </button>
         </div>
       </article>

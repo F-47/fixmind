@@ -26,7 +26,7 @@ Your data lives in `~/.fixmind/learning.db` and `~/.fixmind/config.json`.
 
 You can change the folder with `FIXMIND_DATA_DIR` before running any `fixmind` command, including `fixmind setup`.
 
-Nothing is uploaded anywhere unless you enable sync or run `fixmind export` or use the dashboard's Backup & export panel. Sync pushes encrypted lessons to your account; export is the only way to write a copy of your data outside that folder when you stay local-only.
+Nothing is uploaded anywhere unless you enable sync or run `fixmind export` or use the Backup and export panel in the dashboard's Settings. Sync pushes encrypted lessons to your account; export is the only way to write a copy of your data outside that folder when you stay local-only.
 
 ## What is `config.json` for?
 
@@ -44,7 +44,20 @@ There is no `import` command yet. To restore on a new machine, copy `learning.db
 
 ## How do I wipe everything and start over?
 
-There is no CLI command for this on purpose. It is the one truly irreversible action, so Fixmind keeps it behind a confirmation dialog in the dashboard. Open `fixmind dashboard`, then go to Backup & export and choose Reset all data. With sync on, this deletes your lessons on all your synced devices too. Export a backup first if you might want anything back later.
+There is no CLI command for this on purpose. It is the one truly irreversible action, so Fixmind keeps it behind a confirmation dialog in the dashboard. Open `fixmind dashboard`, then go to Settings and choose **Delete all data** under Backup and export. With sync on, this deletes your lessons on all your synced devices too. Export a backup first if you might want anything back later.
+
+## I forgot my sync passphrase
+
+Fixmind cannot recover it, but you can set a new one:
+
+- If a device still syncs, run `fixmind sync change-passphrase` on it. You don't need the old passphrase.
+- If no device syncs, run `fixmind sync reset` on the device with the most complete set of lessons. It replaces the server's copy, so lessons that exist only on the server are lost.
+
+See [Sync Setup](sync-setup.md#if-you-forget-your-passphrase) for what to do on your other devices.
+
+## Does Fixmind store my Git diff?
+
+No. When a lesson is saved, Fixmind reads the diff on your machine to fill in missing details, such as the changed files or a short code example, and then discards it. Lessons saved with version 1.0.33 or earlier may still contain the full diff.
 
 ## What if a saved lesson turns out to be wrong?
 

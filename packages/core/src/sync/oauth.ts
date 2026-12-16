@@ -133,10 +133,8 @@ export function createOAuthFlow(
         return;
       }
 
-      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("No authorization code received from Supabase.");
-      closeServer();
-      reject(new Error("No authorization code received from Supabase."));
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not a sign-in callback.");
     });
 
     timeout = setTimeout(() => {
@@ -152,4 +150,17 @@ export function createOAuthFlow(
     server.listen(port, "127.0.0.1");
   });
   return { codePromise, cancel: closeServer };
+}
+
+export class MemoryAuthStorage {
+  private store = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.store.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.store.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.store.delete(key);
+  }
 }

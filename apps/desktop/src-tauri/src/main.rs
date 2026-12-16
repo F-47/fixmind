@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{
     atomic::{AtomicBool, AtomicU16, Ordering},
-    Mutex, OnceLock,
+    Mutex,
 };
 use std::time::Duration;
 
@@ -27,7 +27,7 @@ use dashboard_process::{
 const DASHBOARD_HOST: &str = "127.0.0.1";
 static DASHBOARD_PORT: AtomicU16 = AtomicU16::new(0);
 static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
-static SESSION_TOKEN: OnceLock<String> = OnceLock::new();
+static SESSION_TOKEN: Mutex<String> = Mutex::new(String::new());
 static STARTUP_STATE: Mutex<&str> = Mutex::new("starting");
 static STARTUP_ERROR: Mutex<Option<String>> = Mutex::new(None);
 static STARTUP_CATEGORY: Mutex<&str> = Mutex::new("startup");
@@ -57,12 +57,12 @@ fn main() {
                 Ok(port) => {
                     DASHBOARD_PORT.store(port, Ordering::Release);
                     handle.add_capability(dashboard_capability(port))?;
-                    create_main_window(&handle, Some(port))?;
+                    create_main_window(&handle)?;
                     log_updater_setup(&handle);
                     start_startup_sequence(handle, port);
                 }
                 Err(error) => {
-                    create_main_window(&handle, None)?;
+                    create_main_window(&handle)?;
                     log_updater_setup(&handle);
                     startup_failed(&handle, error);
                 }
@@ -90,16 +90,8 @@ fn dashboard_capability(port: u16) -> CapabilityBuilder {
         .permission("updater:default")
 }
 
-fn create_main_window(handle: &tauri::AppHandle, dashboard_port: Option<u16>) -> tauri::Result<()> {
-    let session_token = SESSION_TOKEN.get_or_init(generate_session_token).clone();
-    let initialization_script = dashboard_port.map_or_else(String::new, |port| {
-        format!(
-            "if (window.location.origin === 'http://{DASHBOARD_HOST}:{port}') {{ Object.defineProperty(window, '__FIXMIND_SESSION_TOKEN__', {{ value: {}, writable: false, configurable: false, enumerable: false }}); }}",
-            serde_json::to_string(&session_token).expect("session token serializes")
-        )
-    });
+fn create_main_window(handle: &tauri::AppHandle) -> tauri::Result<()> {
     WebviewWindowBuilder::new(handle, "main", WebviewUrl::App("index.html".into()))
-        .initialization_script(&initialization_script)
         .title("Fixmind")
         .inner_size(1180.0, 760.0)
         .min_inner_size(760.0, 560.0)
@@ -240,7 +232,12 @@ fn log_updater_setup(app: &tauri::AppHandle) {
 
 fn start_startup_sequence(handle: tauri::AppHandle, port: u16) {
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = start_dashboard(&handle, port) {
+        // A stopped dashboard frees its port for any local process, so its token must not outlive it.
+        let session_token = generate_session_token();
+        if let Ok(mut current) = SESSION_TOKEN.lock() {
+            current.clone_from(&session_token);
+        }
+        if let Err(error) = start_dashboard(&handle, port, &session_token) {
             return startup_failed(&handle, error);
         }
         let started =
@@ -254,7 +251,7 @@ fn start_startup_sequence(handle: tauri::AppHandle, port: u16) {
                 "The local workspace took too long to respond.".to_string(),
             );
         }
-        let dashboard_url = format!("http://{DASHBOARD_HOST}:{port}")
+        let dashboard_url = format!("http://{DASHBOARD_HOST}:{port}/#token={session_token}")
             .parse()
             .expect("valid dashboard url");
         match handle.get_webview_window("main") {

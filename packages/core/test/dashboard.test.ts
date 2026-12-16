@@ -105,7 +105,7 @@ test("dashboard serves the shell and static assets", async () => {
     assert.equal(styleResponse.status, 200);
 
     const scriptText = await scriptResponse.text();
-    assert.match(scriptText, /Review inbox/);
+    assert.match(scriptText, /due for review/);
     const assetDirectory = scriptPath.slice(0, scriptPath.lastIndexOf("/") + 1);
     const lessonChunk = scriptText.match(/LessonRoutePage-[\w-]+\.js/)?.[0];
     assert.ok(lessonChunk, "entry bundle should reference the lazy lesson page chunk");

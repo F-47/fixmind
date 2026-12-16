@@ -1,10 +1,11 @@
-import { Search } from "lucide-react";
 import { LessonCard } from "@/components/home/LessonCard";
+import { secondaryButton } from "@/components/shared/controlStyles";
 import type { DashboardLesson } from "@/lib/types";
 
 interface Props {
   pageLessons: DashboardLesson[];
   query: string;
+  hasLessons: boolean;
   page: number;
   totalPages: number;
   onPageChange(page: number): void;
@@ -15,6 +16,7 @@ interface Props {
 export function LessonList({
   pageLessons,
   query,
+  hasLessons,
   page,
   totalPages,
   onPageChange,
@@ -23,47 +25,54 @@ export function LessonList({
 }: Props) {
   return (
     <>
-      <div>
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
         {pageLessons.length ? (
           pageLessons.map((lesson) => (
             <LessonCard lesson={lesson} onOpen={onOpen} onDelete={onDelete} key={lesson.id} />
           ))
         ) : (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface/40 px-6 py-14 text-center animate-fade-up">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface-2 text-muted">
-              <Search className="size-5" />
-            </div>
-            <p className="text-sm font-medium text-ink">
-              {query ? `No lessons matching "${query}"` : "No lessons match this view."}
+          <div className="p-6">
+            <p className="text-lg font-semibold">{emptyTitle(hasLessons, query)}</p>
+            <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted">
+              {hasLessons
+                ? "Try a shorter search, or clear the filters."
+                : "Fix a bug with your AI agent and its lesson shows up here."}
             </p>
-            <p className="mt-1 text-sm text-muted">Try adjusting your filters or search query.</p>
           </div>
         )}
       </div>
 
       {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-between gap-4 border-t border-line pt-4 font-mono text-[11px] uppercase tracking-[.2em] text-muted">
+        <nav
+          aria-label="Lesson pages"
+          className="mt-4 flex items-center justify-between gap-4 text-sm text-muted"
+        >
           <button
             type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 hover:text-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-muted"
+            className={secondaryButton}
             onClick={() => onPageChange(page - 1)}
             disabled={page === 1}
           >
-            &larr; Prev
+            Previous
           </button>
-          <span>
+          <span className="tabular-nums">
             Page {page} of {totalPages}
           </span>
           <button
             type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 hover:text-ink disabled:cursor-default disabled:opacity-30 disabled:hover:text-muted"
+            className={secondaryButton}
             onClick={() => onPageChange(page + 1)}
             disabled={page === totalPages}
           >
-            Next &rarr;
+            Next
           </button>
-        </div>
+        </nav>
       )}
     </>
   );
+}
+
+function emptyTitle(hasLessons: boolean, query: string): string {
+  if (!hasLessons) return "No lessons yet";
+  return query ? `No lessons match "${query}"` : "No lessons match these filters";
 }

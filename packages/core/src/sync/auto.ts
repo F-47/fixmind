@@ -1,7 +1,8 @@
 import type { SyncedLessonStore } from "../storage/index.js";
 import type { SyncBackend } from "./backend.js";
 import { readSyncConfig } from "./config.js";
-import { createSyncEngine, type SyncEngine } from "./engine.js";
+import { createSyncEngine } from "./engine.js";
+import type { SyncEngine } from "./engine-types.js";
 import { withTimeout } from "./transfer.js";
 
 const AUTO_PUSH_DEBOUNCE_MS = 2_000;

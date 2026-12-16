@@ -22,7 +22,6 @@ export function formatWeek(weekStart: string): string {
   return weekLabel.format(new Date(`${weekStart}T00:00:00Z`));
 }
 
-/** The Monday (UTC) that starts the week containing `value`, as an ISO date. */
 export function weekStartOf(value: string): string {
   const date = new Date(value);
   const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));

@@ -5,21 +5,24 @@
 
 Fixmind is a local-first CLI and MCP server. It records short learning lessons after meaningful coding fixes, then reuses reviewed lessons as memory when a new task looks familiar. Everything stays on your machine and connects to your AI agents through the Model Context Protocol (MCP).
 
-## What's new in 1.0.32
+## What's new in 1.0.34
 
-- Security: the sync server can no longer delete your local lessons, login and dashboard links open without a shell, `save_lesson` can't run commands configured in a project's git settings, and logout ends the server session.
-- Sync keeps working past the first hour after login, and late edits from your other devices are no longer missed.
-- A wrong password at login shows an error instead of creating a new account, and subscribing turns auto-sync on without logging in again.
-- Sync status explains what's wrong and what to do next, in the dashboard and in `fixmind sync status`.
-- `fixmind setup` writes Codex's user-level instructions to `~/.codex/AGENTS.md`, and `-h` shows help instead of running a command.
+- Change your sync passphrase with `fixmind sync change-passphrase`, even if you forgot the old one, as long as one device still syncs. If none does, `fixmind sync reset` starts over from this device.
+- Sync no longer signs you out about an hour after it runs, and signing in again on the same device doesn't ask for your passphrase.
+- Large lesson collections now sync without timing out, and an older copy on one device no longer overwrites a newer edit from another.
+- The dashboard has a new design, with separate Stats and Settings pages, visible filters, and lessons that are easier to read.
+- New lessons no longer store your project's full Git diff, so they are smaller and sync faster.
+- Security (from 1.0.33): `save_lesson` and `fixmind setup` no longer run programs or Git hooks placed in a project folder.
 
 ## Features
 
 - **Local by Default:** Lessons live in `~/.fixmind/learning.db`. No account needed, no external API calls.
 - **Speaks MCP:** Works with Claude Code, Cursor, and Codex.
 - **Spaced Recall:** New lessons come back on a schedule with a real question before the answer.
-- **Real Diffs:** Captures the actual bad and good code from your git diff, not just a vague summary.
+- **Real Diffs:** Captures the actual bad and good code from your git diff, not just a vague summary. The full diff is not stored.
 - **Memory Retrieval:** Reviewed lessons can be pulled back into context later, so the agent can reuse the rule instead of relearning the same mistake.
+- **Local Dashboard:** Search and filter lessons, practice the ones that are due, and see which mistakes keep coming back.
+- **Encrypted Sync (Pro):** Keep the same lessons on every machine. Only you hold the passphrase, and you can change it from any device that syncs.
 
 ---
 
@@ -96,7 +99,12 @@ Fixmind is fiercely local-first. But if you want your lessons available across m
 fixmind login
 fixmind sync push
 fixmind sync pull
+fixmind sync status
+fixmind sync change-passphrase # Set a new passphrase from a device that still syncs
+fixmind sync reset             # Start over from this device if no device can sync
 ```
+
+See [Sync Setup](docs/sync-setup.md) for the full walkthrough.
 
 ---
 

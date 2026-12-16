@@ -1,14 +1,15 @@
-import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PracticeEmptyState } from "@/components/practice/PracticeEmptyState";
 import { PracticeModeSelector } from "@/components/practice/PracticeModeSelector";
 import { PracticePromptCard } from "@/components/practice/PracticePromptCard";
-import { PracticeRelatedLessons } from "@/components/practice/PracticeRelatedLessons";
 import { PracticeSessionComplete } from "@/components/practice/PracticeSessionComplete";
+import { pageMain, pageTitle } from "@/components/shared/layoutStyles";
+import { PageLoading } from "@/components/shared/PageLoading";
+import { RelatedLessons } from "@/components/shared/RelatedLessons";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { usePracticeCard } from "@/hooks/usePracticeCard";
-import { buildPracticeCard, getPracticeLessons } from "@/lib/practice";
+import { buildPracticeCard, getPracticeLessons, multipleChoiceLessons } from "@/lib/practice";
 import { findProactiveMemoryMatches } from "@/lib/proactive-memory";
 import type { PracticeMode } from "@/lib/types";
 
@@ -47,7 +48,10 @@ export function PracticePage() {
 
     if (startingSession.current) {
       startingSession.current = false;
-      const initialIds = getPracticeLessons(data).map((lesson) => lesson.id);
+      const dueLessons = getPracticeLessons(data);
+      const initialIds = (
+        mode === "mcq" ? multipleChoiceLessons(dueLessons, data.lessons) : dueLessons
+      ).map((lesson) => lesson.id);
       setSessionLessonIds(initialIds);
       setSessionTotal(initialIds.length);
     } else {
@@ -76,6 +80,10 @@ export function PracticePage() {
     () => (data && currentLesson ? findProactiveMemoryMatches(currentLesson, data.lessons) : []),
     [data, currentLesson],
   );
+  const canUseMultipleChoice = useMemo(
+    () => (data ? multipleChoiceLessons(getPracticeLessons(data), data.lessons).length > 0 : false),
+    [data],
+  );
   const progress =
     sessionTotal === 0 || sessionLessonIds.length === 0
       ? 0
@@ -86,19 +94,11 @@ export function PracticePage() {
   );
 
   if (!data) {
-    return (
-      <main className="grid min-h-[60vh] place-items-center px-4 py-10 text-lg text-muted sm:px-6 lg:px-8">
-        {error || "Loading practice mode..."}
-      </main>
-    );
+    return <PageLoading message={error || "Loading practice..."} />;
   }
 
   if (sessionLoading) {
-    return (
-      <main className="grid min-h-[60vh] place-items-center px-4 py-10 text-lg text-muted sm:px-6 lg:px-8">
-        Preparing a new practice session...
-      </main>
-    );
+    return <PageLoading message="Preparing your questions..." />;
   }
 
   const sessionFinished = sessionTotal > 0 && sessionLessonIds.length === 0;
@@ -116,51 +116,32 @@ export function PracticePage() {
   }
 
   if (!card) {
-    return <PracticeEmptyState onBack={() => navigate("/")} />;
+    return <PracticeEmptyState />;
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+    <main className={pageMain}>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-6">
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.18em] text-muted transition hover:text-ink"
-            onClick={() => navigate("/")}
-          >
-            <ArrowLeft className="size-3.5" />
-            Back to dashboard
-          </button>
-          <div className="space-y-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Quick practice from your due lessons
-            </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-muted">
-              Pick an answer, review the feedback, then move on. MCQ shows right or wrong instantly,
-              while free response lets you think it through first.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="border border-line px-2 py-0.5 font-mono text-[10px] text-ink">
-                Practice mode
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <PracticeModeSelector mode={mode} onModeChange={setMode} />
+        <h1 className={pageTitle}>Practice</h1>
+        <PracticeModeSelector
+          mode={mode}
+          canUseMultipleChoice={canUseMultipleChoice}
+          onModeChange={setMode}
+        />
       </header>
 
-      <div className="space-y-6">
+      <div className="mt-6 grid gap-6">
         <PracticePromptCard
           card={card}
           progress={{ current: progress, total: sessionTotal }}
           practice={practice}
         />
-
-        <PracticeRelatedLessons
-          matches={relatedLessons}
-          onOpenLesson={(lessonId) => navigate(`/lessons/${encodeURIComponent(lessonId)}`)}
-        />
+        {practice.revealed && (
+          <RelatedLessons
+            matches={relatedLessons}
+            onOpenLesson={(lessonId) => navigate(`/lessons/${encodeURIComponent(lessonId)}`)}
+          />
+        )}
       </div>
     </main>
   );

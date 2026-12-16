@@ -47,7 +47,6 @@ export function newLesson(input: LessonInput, now: Date): Lesson {
     reviewCount: 0,
     ease: DEFAULT_EASE,
     lastIntervalDays: null,
-    sourceDiff: input.sourceDiff,
     tags: input.tags ?? [],
     status: "active",
   };

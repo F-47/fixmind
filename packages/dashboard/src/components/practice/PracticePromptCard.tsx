@@ -1,9 +1,14 @@
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { Check, Eye, X } from "lucide-react";
 import { cn } from "@/components/shared/cn";
+import { field, primaryButton } from "@/components/shared/controlStyles";
+import { InlineCodeText } from "@/components/shared/InlineCodeText";
+import { panel } from "@/components/shared/layoutStyles";
 import { MarkdownText } from "@/components/shared/MarkdownText";
+import { type SelfCheck, SelfCheckButtons } from "@/components/shared/SelfCheckButtons";
 import type { PracticeCardState } from "@/hooks/usePracticeCard";
 import type { PracticeCard } from "@/lib/practice";
 import { normalizeText } from "@/lib/practice-text";
+import type { Understanding } from "@/lib/types";
 
 interface Props {
   card: PracticeCard;
@@ -11,156 +16,126 @@ interface Props {
   practice: PracticeCardState;
 }
 
+const UNDERSTANDING_BY_CHECK: Record<SelfCheck, Understanding> = {
+  got: "understood",
+  partial: "partial",
+  missed: "copied_blindly",
+};
+
 export function PracticePromptCard({ card, progress, practice }: Props) {
   return (
-    <section className="rounded-3xl border border-line bg-page p-6 shadow-[0_24px_80px_-56px_rgba(0,0,0,0.35)]">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="font-mono text-[10px] uppercase tracking-[.22em] text-muted">
-              Practice prompt
-            </p>
-            <span className="rounded-full border border-line px-3 py-1 font-mono text-[11px] tracking-[.18em] text-muted">
-              {progress.current} / {progress.total}
-            </span>
-          </div>
-          <h2 className="text-2xl font-semibold tracking-tight text-ink">
-            {card.question.question}
-          </h2>
-        </div>
-        <span className="inline-flex items-center rounded-full border border-line px-3 py-1 font-mono text-[10px] uppercase tracking-[.18em] text-muted">
-          {card.mode === "mcq" ? "Multiple choice" : "Free response"}
-        </span>
-      </div>
+    <section className={panel}>
+      <p className="text-sm text-muted tabular-nums">
+        Question {progress.current} of {progress.total}.{" "}
+        {card.mode === "mcq" ? "Choose the best answer." : "Answer in your own words."}
+      </p>
+      <h2 className="mt-2 text-2xl leading-snug font-semibold tracking-tight">
+        {card.question.question}
+      </h2>
 
-      <div className="mt-6">
-        {!practice.revealed && card.mode === "free" && (
-          <textarea
-            className="mt-4 min-h-32 w-full resize-none border border-line bg-surface p-3 text-ink outline-none focus:border-accent"
-            value={practice.answer}
-            onChange={(event) => practice.setAnswer(event.target.value)}
-            placeholder="Write your answer before revealing the explanation"
-          />
+      {!practice.revealed && card.mode === "free" && (
+        <textarea
+          aria-label="Your answer"
+          className={cn(field, "mt-5 min-h-36 p-3 text-base")}
+          value={practice.answer}
+          onChange={(event) => practice.setAnswer(event.target.value)}
+          placeholder="Write your answer before revealing the explanation"
+        />
+      )}
+
+      {card.mode === "mcq" && <ChoiceList card={card} practice={practice} />}
+
+      {practice.revealed && <RevealPanel card={card} />}
+
+      <div className="mt-5">
+        {card.mode === "free" && !practice.revealed && (
+          <button type="button" className={primaryButton} onClick={practice.reveal}>
+            <Eye className="size-4" />
+            Reveal answer
+          </button>
         )}
-
-        {card.mode === "mcq" && (
-          <div className="mt-4 grid gap-3">
-            {card.options.map((option, index) => {
-              const selected = practice.selectedChoice === option;
-              const isCorrectAnswer =
-                normalizeText(option) === normalizeText(card.question.expectedAnswer);
-              const isWrongSelection = practice.mcqFeedback === "wrong" && selected;
-              const isCorrectSelection = practice.mcqFeedback === "correct" && selected;
-              const isRevealedAnswer = practice.mcqFeedback !== null && isCorrectAnswer;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  className={cn(
-                    "rounded-2xl border px-4 py-3 text-left transition",
-                    isCorrectSelection || isRevealedAnswer
-                      ? "border-positive/60 bg-positive/10 text-positive"
-                      : isWrongSelection
-                        ? "border-danger/60 bg-danger/10 text-danger"
-                        : selected
-                          ? "border-accent/50 bg-accent/10 text-ink"
-                          : "border-line bg-surface text-muted hover:border-accent/40 hover:text-ink",
-                  )}
-                  onClick={() => practice.chooseOption(option)}
-                  disabled={practice.saving || practice.mcqFeedback !== null}
-                >
-                  <div className="font-mono text-[10px] uppercase tracking-[.18em]">
-                    {index + 1}.
-                  </div>
-                  <div className="mt-1 text-sm leading-relaxed">{option}</div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {practice.revealed && <RevealPanel card={card} />}
-
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
-          {!practice.revealed && card.mode === "free" ? (
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 border border-accent/30 bg-accent px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[.2em] text-page transition hover:translate-y-[-1px]"
-              onClick={practice.reveal}
-            >
-              Reveal answer
-              <ArrowRight className="size-3.5" />
-            </button>
-          ) : card.mode === "free" ? (
-            <>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 border border-positive/30 bg-positive/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[.2em] text-positive transition hover:border-positive/50"
-                onClick={() => practice.saveUnderstanding("understood")}
-                disabled={practice.saving}
-              >
-                <CheckCircle2 className="size-3.5" />
-                Nailed it
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 border border-accent/30 bg-accent/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[.2em] text-accent transition hover:border-accent/50"
-                onClick={() => practice.saveUnderstanding("partial")}
-                disabled={practice.saving}
-              >
-                Partly
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 border border-danger/30 bg-danger/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[.2em] text-danger transition hover:border-danger/50"
-                onClick={() => practice.saveUnderstanding("copied_blindly")}
-                disabled={practice.saving}
-              >
-                Missed it
-              </button>
-            </>
-          ) : practice.mcqFeedback ? (
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 border border-accent/30 bg-accent px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[.2em] text-page transition hover:translate-y-[-1px]"
-              onClick={practice.advanceMcq}
+        {card.mode === "free" && practice.revealed && (
+          <>
+            <p className="mb-3 text-sm font-medium">How close was your answer?</p>
+            <SelfCheckButtons
               disabled={practice.saving}
-            >
-              Save and next
-              <ArrowRight className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
-
-        {practice.error && (
-          <p className="mt-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">
-            {practice.error}
-          </p>
+              onChange={(check) => practice.saveUnderstanding(UNDERSTANDING_BY_CHECK[check])}
+            />
+          </>
+        )}
+        {card.mode === "mcq" && practice.mcqFeedback && (
+          <button
+            type="button"
+            className={primaryButton}
+            onClick={practice.advanceMcq}
+            disabled={practice.saving}
+          >
+            {practice.saving ? "Saving…" : "Save and next"}
+          </button>
         )}
       </div>
+
+      {practice.error && (
+        <p role="alert" className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
+          {practice.error}
+        </p>
+      )}
     </section>
+  );
+}
+
+function ChoiceList({ card, practice }: { card: PracticeCard; practice: PracticeCardState }) {
+  const answered = practice.mcqFeedback !== null;
+
+  return (
+    <div className="mt-5 grid gap-2">
+      {card.options.map((option) => {
+        const isCorrect =
+          answered && normalizeText(option) === normalizeText(card.question.expectedAnswer);
+        const isWrong =
+          practice.mcqFeedback === "wrong" && practice.selectedChoice === option && !isCorrect;
+        return (
+          <button
+            key={option}
+            type="button"
+            className={cn(
+              "flex items-start justify-between gap-4 rounded-lg border px-4 py-3 text-left text-base leading-relaxed transition-colors",
+              isCorrect && "border-positive bg-positive/10",
+              isWrong && "border-danger bg-danger/10",
+              !isCorrect && !isWrong && "border-line bg-surface-2",
+              answered && !isCorrect && !isWrong && "text-muted",
+              !answered && "hover:bg-line",
+            )}
+            onClick={() => practice.chooseOption(option)}
+            disabled={practice.saving || answered}
+          >
+            <InlineCodeText>{option}</InlineCodeText>
+            {isCorrect && (
+              <Check aria-label="Correct" className="mt-1 size-4 shrink-0 text-positive" />
+            )}
+            {isWrong && <X aria-label="Wrong" className="mt-1 size-4 shrink-0 text-danger" />}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
 function RevealPanel({ card }: { card: PracticeCard }) {
   return (
-    <div className="mt-6 grid gap-5 rounded-2xl border border-line bg-surface/60 p-5">
+    <div className="mt-6 grid max-w-[76ch] gap-5">
       {card.mode === "free" && (
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-            Expected answer
-          </div>
-          <MarkdownText className="mt-1.5 text-sm leading-relaxed text-ink">
+          <h3 className="mb-1 text-base font-semibold">Expected answer</h3>
+          <MarkdownText className="text-base leading-relaxed">
             {card.question.expectedAnswer}
           </MarkdownText>
         </div>
       )}
       {card.lesson.whenNotApplicable && (
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-            When this does not apply
-          </div>
-          <MarkdownText className="mt-1.5 text-sm leading-relaxed text-muted">
+          <h3 className="mb-1 text-base font-semibold">When this does not apply</h3>
+          <MarkdownText className="text-base leading-relaxed">
             {card.lesson.whenNotApplicable}
           </MarkdownText>
         </div>

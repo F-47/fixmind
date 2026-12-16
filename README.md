@@ -32,6 +32,8 @@ If you install the CLI globally, you can run `fixmind setup`, `fixmind review`, 
 | [docs/lesson-schema.md](docs/lesson-schema.md)     | What a lesson contains, the quality gate that rejects shallow ones, the spaced-repetition schedule, and where it's all stored. |
 | [docs/faq.md](docs/faq.md)                         | Troubleshooting: agents not saving lessons, backups, resets, scope quirks per client.                                          |
 | [docs/mcp-integration.md](docs/mcp-integration.md) | The MCP server, its tools and memory retrieval, plus manual client setup.                                                      |
+| [docs/mcp-clients.md](docs/mcp-clients.md)         | Setup steps for each supported MCP client.                                                                                     |
+| [docs/sync-setup.md](docs/sync-setup.md)           | Encrypted sync for Pro and Team: signing in, syncing, and changing or replacing a forgotten passphrase.                        |
 | [CHANGELOG.md](CHANGELOG.md)                       | Notable changes to the published `fixmind` package.                                                                            |
 
 ## Repository layout

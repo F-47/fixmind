@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +14,7 @@ import {
   createSyncEngine,
   type Entitlement,
   InvalidCredentialsError,
+  type KeyReplacement,
   type PulledSyncRow,
   type SessionTokens,
   type SyncBackend,
@@ -50,6 +52,7 @@ export class FakeBackend implements SyncBackend {
   nextUserId = 1;
   nextSessionId = 1;
   upsertCalls = 0;
+  staged = new Map<string, { userId: string; rows: SyncRow[] }>();
 
   grantEntitlement(
     email: string,
@@ -114,7 +117,7 @@ export class FakeBackend implements SyncBackend {
         'Sync setup failed: new row violates row-level security policy for table "sync_users"',
       );
     }
-    this.records.set(userId, record);
+    this.records.set(userId, { keyId: randomUUID(), ...record });
   }
 
   async upsertLessons(userId: string, _session: SessionTokens, rows: SyncRow[]) {
@@ -124,6 +127,37 @@ export class FakeBackend implements SyncBackend {
     for (const row of rows) existing.set(row.lessonId, { ...row, syncedAt });
     this.lessons.set(userId, existing);
   }
+
+  async stageLessons(userId: string, _session: SessionTokens, rows: SyncRow[], keyId: string) {
+    this.staged.set(keyId, { userId, rows });
+  }
+
+  async discardStagedLessons(_session: SessionTokens) {
+    this.staged.clear();
+  }
+
+  async latestSyncedAt(userId: string, _session: SessionTokens) {
+    const syncedTimes = [...(this.lessons.get(userId)?.values() ?? [])].map((row) => row.syncedAt);
+    return syncedTimes.sort().at(-1) ?? "1970-01-01T00:00:00.000Z";
+  }
+
+  async replaceUserRecord(session: SessionTokens, replacement: KeyReplacement) {
+    const staged = this.staged.get(replacement.record.keyId);
+    assert.ok(staged);
+    assert.equal(staged.rows.length, replacement.lessonCount);
+    assert.equal(this.records.get(staged.userId)?.keyId, replacement.currentKeyId);
+    if ((await this.latestSyncedAt(staged.userId, session)) > replacement.seenSyncedAt)
+      throw new Error("sync_changed_elsewhere");
+    const syncedAt = new Date().toISOString();
+    this.records.set(staged.userId, replacement.record);
+    this.lessons.set(
+      staged.userId,
+      new Map(staged.rows.map((row) => [row.lessonId, { ...row, syncedAt }])),
+    );
+    this.staged.clear();
+  }
+
+  async signOutOtherDevices(_session: SessionTokens) {}
 
   async fetchLessonsSince(userId: string, _session: SessionTokens, since: string) {
     const existing = this.lessons.get(userId) ?? new Map<string, PulledSyncRow>();
@@ -289,6 +323,9 @@ export function injectRemoteDeletion(
   const rows = [...backend.lessons.values()][0];
   assert.ok(rows);
   const key = Buffer.from(readSyncConfig()?.keyBase64 ?? "", "base64");
-  const marker = encrypt(JSON.stringify({ id: lessonId, deleted: true }), key);
+  const marker = encrypt(
+    JSON.stringify({ id: lessonId, deleted: true, deletedAt: updatedAt }),
+    key,
+  );
   rows.set(lessonId, { lessonId, ...marker, updatedAt, deleted: true, syncedAt: updatedAt });
 }

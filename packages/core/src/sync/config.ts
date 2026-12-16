@@ -11,6 +11,7 @@ export interface SyncConfig {
   refreshToken: string;
   salt: string;
   keyBase64: string;
+  keyId?: string;
   entitled?: boolean;
   lastPushedAt?: string;
   lastPulledAt?: string;

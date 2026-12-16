@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
+import os from "node:os";
 import type { SetupScope } from "./types.js";
 
 export function commandExists(command: string): boolean {
   try {
     execFileSync(process.platform === "win32" ? "where.exe" : "which", [command], {
+      cwd: os.homedir(),
       stdio: "ignore",
     });
     return true;
@@ -17,6 +19,8 @@ export function runCommand(command: string, args: string[]): string {
   // Node refuses to spawn directly (EINVAL) unless `shell` is enabled.
   return execFileSync(command, args, {
     encoding: "utf8",
+    // Stops cmd.exe from running a same-named program planted in the project folder.
+    env: { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" },
     stdio: ["ignore", "pipe", "pipe"],
     shell: process.platform === "win32",
   });

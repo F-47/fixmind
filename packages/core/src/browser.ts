@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import os from "node:os";
 
 function browserCommand(url: string): { file: string; args: string[] } {
   // cmd's `start` would parse & and ^ in the URL as shell syntax; rundll32 takes it verbatim.
@@ -14,5 +15,5 @@ export function openInBrowser(url: string): void {
     throw new Error(`Refusing to open a non-web URL: ${protocol}`);
   }
   const { file, args } = browserCommand(url);
-  execFile(file, args, { windowsHide: true }, () => undefined);
+  execFile(file, args, { cwd: os.homedir(), windowsHide: true }, () => undefined);
 }

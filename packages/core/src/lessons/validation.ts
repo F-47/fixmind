@@ -169,7 +169,6 @@ export function validateLessonInput(value: unknown): LessonInput {
     reviewQuestions,
     understanding,
     nextReviewAt,
-    sourceDiff: typeof input.sourceDiff === "string" ? input.sourceDiff : undefined,
     tags: parseTags(input.tags),
     supersedesLessonId:
       typeof input.supersedesLessonId === "string" && input.supersedesLessonId.trim()

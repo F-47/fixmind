@@ -65,20 +65,12 @@ function significantWords(text: string): string[] {
 }
 
 export interface RecallCoverage {
-  /** Fraction (0-1) of the reference's significant words also present in the answer. */
   ratio: number;
-  /** Reference words the answer didn't mention. */
   missingTerms: string[];
-  /** Whether `reference` had enough vocabulary to make `ratio` meaningful. */
   hasSignal: boolean;
 }
 
-/**
- * Heuristic coverage of a reference explanation by a free-text answer. This is
- * a self-assessment prompt, not a correctness grade: a low ratio just means
- * the answer's wording didn't touch the reference's key terms, which is a
- * useful nudge to re-read the reveal critically before marking "Nailed it".
- */
+// Compares wording, not meaning: a low ratio is a nudge to re-read, not a wrong answer.
 export function recallCoverage(answer: string, reference: string): RecallCoverage {
   const referenceWords = [...new Set(significantWords(reference))];
   if (referenceWords.length < 3) return { ratio: 1, missingTerms: [], hasSignal: false };

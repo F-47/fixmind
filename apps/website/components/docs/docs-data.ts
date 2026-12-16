@@ -51,7 +51,16 @@ const BASE_DOCS: DocEntry[] = [
     id: "sync-setup",
     title: "Sync Setup",
     summary: "How Pro and Team users sign in and use sync.",
-    keywords: ["sync", "login", "passphrase", "push", "pull"],
+    keywords: [
+      "sync",
+      "login",
+      "passphrase",
+      "push",
+      "pull",
+      "forgot",
+      "change-passphrase",
+      "reset",
+    ],
     content: syncSetupRaw,
   },
   {

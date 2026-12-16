@@ -31,7 +31,7 @@ use tauri_plugin_shell::{
 
 #[cfg(not(debug_assertions))]
 use crate::desktop_log_path;
-use crate::{write_desktop_log, DASHBOARD_HOST, SESSION_TOKEN, SHUTTING_DOWN};
+use crate::{write_desktop_log, DASHBOARD_HOST, SHUTTING_DOWN};
 
 #[cfg(not(debug_assertions))]
 pub(crate) static SIDECAR_READY: AtomicBool = AtomicBool::new(false);
@@ -92,7 +92,11 @@ mod find_cli_entry_tests {
 }
 
 #[cfg(debug_assertions)]
-pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), String> {
+pub(crate) fn start_dashboard(
+    app: &tauri::AppHandle,
+    port: u16,
+    session_token: &str,
+) -> Result<(), String> {
     let cli_entry = find_cli_entry().ok_or_else(|| {
         "Could not find packages/core/dist/src/cli.js. Run npm run build:server first.".to_string()
     })?;
@@ -103,11 +107,7 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    let (session_name, session_value) = session_token_environment(
-        SESSION_TOKEN
-            .get()
-            .ok_or("Desktop session token is unavailable.")?,
-    );
+    let (session_name, session_value) = session_token_environment(session_token);
     let server_log = dev_server_log_file(app)
         .map_err(|error| format!("Could not prepare the dev server log: {error}"))?;
     let error_log = server_log
@@ -128,16 +128,17 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
 }
 
 #[cfg(not(debug_assertions))]
-pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), String> {
+pub(crate) fn start_dashboard(
+    app: &tauri::AppHandle,
+    port: u16,
+    session_token: &str,
+) -> Result<(), String> {
     let dashboard_directory = app
         .path()
         .resolve("dashboard", BaseDirectory::Resource)
         .map_err(|error| format!("Could not resolve packaged dashboard resources: {error}"))?;
     let log_file = desktop_log_path(app)?;
     let arguments = packaged_dashboard_arguments(port, &dashboard_directory, &log_file);
-    let session_token = SESSION_TOKEN
-        .get()
-        .ok_or("Desktop session token is unavailable.")?;
     let (session_name, session_value) = session_token_environment(session_token);
     SIDECAR_READY.store(false, Ordering::Release);
     let (mut events, child) = app
@@ -167,6 +168,7 @@ pub(crate) fn start_dashboard(app: &tauri::AppHandle, port: u16) -> Result<(), S
                 }
                 CommandEvent::Error(error) => write_desktop_log(&log_handle, &error),
                 CommandEvent::Terminated(payload) => {
+                    SIDECAR_READY.store(false, Ordering::Release);
                     write_desktop_log(&log_handle, &format!("sidecar terminated: {payload:?}"));
                     if should_report_dashboard_exit(SHUTTING_DOWN.load(Ordering::Acquire)) {
                         if let Some(window) = log_handle.get_webview_window("main") {

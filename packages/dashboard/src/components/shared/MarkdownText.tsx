@@ -47,7 +47,7 @@ export function MarkdownText({ children, className }: MarkdownTextProps) {
           img: ({ alt }) =>
             alt ? <span className="text-muted italic">[image: {alt}]</span> : null,
           pre: ({ children: content }) => (
-            <pre className="mt-3 overflow-x-auto border border-line bg-surface p-4 font-mono text-sm leading-relaxed">
+            <pre className="mt-3 overflow-x-auto rounded-lg border border-line bg-surface-2 p-4 font-mono text-sm leading-relaxed">
               {content}
             </pre>
           ),
@@ -58,7 +58,7 @@ export function MarkdownText({ children, className }: MarkdownTextProps) {
                 className={cn(
                   isBlock
                     ? codeClassName
-                    : "rounded bg-surface px-1.5 py-0.5 font-mono text-[0.9em]",
+                    : "rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.9em]",
                 )}
               >
                 {content}

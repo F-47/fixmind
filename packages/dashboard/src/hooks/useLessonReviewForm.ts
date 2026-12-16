@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { SelfCheck } from "@/components/lesson/LessonRecallBlock";
+import type { SelfCheck } from "@/components/shared/SelfCheckButtons";
 import type { Understanding } from "@/lib/types";
 
 export interface LessonReviewForm {

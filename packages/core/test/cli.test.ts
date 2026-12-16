@@ -37,6 +37,8 @@ const GOLDEN_HELP_LINES = [
   "  fixmind sync push",
   "  fixmind sync pull",
   "  fixmind sync status",
+  "  fixmind sync change-passphrase",
+  "  fixmind sync reset [--yes | -y]",
   "  fixmind save [--title ... --problem ... --mistake ... --root-cause ...]  (interactive template picker; Git autofill from the current diff)",
   "  fixmind save-from-summary [--file lesson.json] < lesson.json",
   "  fixmind list [--limit 20] [--include-superseded]",

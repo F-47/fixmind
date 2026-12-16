@@ -1,3 +1,4 @@
+import { lessonSubheading } from "@/components/lesson/lessonStyles";
 import { CodeBlock } from "@/components/shared/CodeBlock";
 import { MarkdownText } from "@/components/shared/MarkdownText";
 import type { DashboardLesson } from "@/lib/types";
@@ -35,10 +36,8 @@ export function LessonCodeSection({ lesson }: { lesson: DashboardLesson }) {
       </div>
       {lesson.codeExplanation && (
         <div className="mt-6">
-          <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-            Key difference
-          </div>
-          <MarkdownText className="mt-2 text-sm leading-relaxed">
+          <h3 className={lessonSubheading}>Key difference</h3>
+          <MarkdownText className="max-w-[76ch] text-[17px] leading-relaxed">
             {lesson.codeExplanation}
           </MarkdownText>
         </div>

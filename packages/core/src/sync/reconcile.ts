@@ -12,6 +12,10 @@ export function isLater(timestamp: string, than: string): boolean {
   return instant(timestamp) > instant(than);
 }
 
+export function isSameVersion(localUpdatedAt: string | undefined, updatedAt: string): boolean {
+  return localUpdatedAt !== undefined && instant(localUpdatedAt) === instant(updatedAt);
+}
+
 export function latest(current: string, candidate: string): string {
   return isLater(candidate, current) ? candidate : current;
 }

@@ -1,130 +1,95 @@
-import { ChevronDown } from "lucide-react";
-import { type Dispatch, type SetStateAction, useId } from "react";
-import { cn } from "@/components/shared/cn";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { useId } from "react";
+import { field } from "@/components/shared/controlStyles";
 import { SelectInput } from "@/components/shared/SelectInput";
 import {
+  DATE_OPTIONS,
   type DateFilter,
-  hasActiveAdvancedFilters,
+  LEARNING_STATE_OPTIONS,
   type LessonFilterState,
   type LessonStatusFilter,
+  STATUS_OPTIONS,
+  UNDERSTANDING_OPTIONS,
   type UnderstandingFilter,
 } from "@/lib/lesson-filters";
 
 interface Props {
   state: LessonFilterState;
-  setState: Dispatch<SetStateAction<LessonFilterState>>;
+  onChange(changes: Partial<LessonFilterState>): void;
   options: { models: FilterOption[]; concepts: string[]; patterns: string[]; files: string[] };
   open: boolean;
   onToggleOpen(open: boolean): void;
 }
 
-export function AdvancedFilters({ state, setState, options, open, onToggleOpen }: Props) {
-  const hasActiveFilters = hasActiveAdvancedFilters(state);
-
+export function AdvancedFilters({ state, onChange, options, open, onToggleOpen }: Props) {
   return (
     <details
       open={open}
-      className="rounded-2xl border border-line bg-page/30 px-4 py-3 transition-colors open:border-accent/30"
+      className="group"
       onToggle={(event) => onToggleOpen(event.currentTarget.open)}
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[.22em] text-muted">
-        <span className="inline-flex items-center gap-2">
-          <ChevronDown className="size-3.5" />
-          More filters
-        </span>
-        {hasActiveFilters ? (
-          <span className="inline-flex items-center gap-1.5 text-accent">Active</span>
-        ) : (
-          <span>Optional</span>
-        )}
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
+        <SlidersHorizontal className="size-4" />
+        More filters
+        <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
       </summary>
 
-      <div className={cn("mt-4 grid gap-3 md:grid-cols-2", "xl:grid-cols-5")}>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <FilterSelect
           label="Model"
           value={state.client}
-          onChange={(value) => setState((prev) => ({ ...prev, client: value }))}
+          onChange={(value) => onChange({ client: value })}
           options={options.models}
         />
         <FilterSelect
           label="Learning state"
           value={state.learningState}
           onChange={(value) =>
-            setState((prev) => ({
-              ...prev,
-              learningState: value as LessonFilterState["learningState"],
-            }))
+            onChange({ learningState: value as LessonFilterState["learningState"] })
           }
-          options={[
-            ["all", "All states"],
-            ["learning", "Not learned"],
-            ["understood", "Learned"],
-          ]}
+          options={LEARNING_STATE_OPTIONS}
         />
         <FilterSelect
           label="Understanding"
           value={state.understanding}
-          onChange={(value) =>
-            setState((prev) => ({ ...prev, understanding: value as UnderstandingFilter }))
-          }
-          options={[
-            ["all", "Any level"],
-            ["understood", "Understood"],
-            ["partial", "Partial"],
-            ["copied_blindly", "Copied blindly"],
-            ["unknown", "Unknown"],
-          ]}
+          onChange={(value) => onChange({ understanding: value as UnderstandingFilter })}
+          options={UNDERSTANDING_OPTIONS}
         />
         <FilterSelect
           label="Date"
           value={state.date}
-          onChange={(value) => setState((prev) => ({ ...prev, date: value as DateFilter }))}
-          options={[
-            ["all", "Any time"],
-            ["7d", "Last 7 days"],
-            ["30d", "Last 30 days"],
-            ["90d", "Last 90 days"],
-            ["older", "Older"],
-          ]}
+          onChange={(value) => onChange({ date: value as DateFilter })}
+          options={DATE_OPTIONS}
         />
         <FilterSelect
           label="Status"
           value={state.status}
-          onChange={(value) =>
-            setState((prev) => ({ ...prev, status: value as LessonStatusFilter }))
-          }
-          options={[
-            ["all", "All lessons"],
-            ["active", "Active"],
-            ["superseded", "Superseded"],
-          ]}
+          onChange={(value) => onChange({ status: value as LessonStatusFilter })}
+          options={STATUS_OPTIONS}
         />
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <FieldInput
           label="Concept"
           value={state.concept}
           placeholder="hydration timing, null guard..."
           listId="concept-options"
-          options={options.concepts}
-          onChange={(value) => setState((prev) => ({ ...prev, concept: value }))}
+          onChange={(value) => onChange({ concept: value })}
         />
         <FieldInput
           label="Pattern"
           value={state.pattern}
           placeholder="stale closure, async timing..."
           listId="pattern-options"
-          options={options.patterns}
-          onChange={(value) => setState((prev) => ({ ...prev, pattern: value }))}
+          onChange={(value) => onChange({ pattern: value })}
         />
         <FieldInput
           label="File"
           value={state.file}
           placeholder="app.tsx, storage.ts..."
           listId="file-options"
-          options={options.files}
-          onChange={(value) => setState((prev) => ({ ...prev, file: value }))}
+          onChange={(value) => onChange({ file: value })}
         />
       </div>
 
@@ -154,29 +119,24 @@ function FieldInput({
   value,
   placeholder,
   listId,
-  options,
   onChange,
 }: {
   label: string;
   value: string;
   placeholder: string;
   listId: string;
-  options: string[];
   onChange(value: string): void;
 }) {
   return (
-    <label className="group grid gap-1.5">
-      <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{label}</span>
+    <label className="grid gap-1.5">
+      <span className="text-[13px] text-muted">{label}</span>
       <input
         list={listId}
-        className="rounded-xl border border-line bg-page/70 px-3 py-2.5 text-sm text-ink outline-none transition focus:border-accent/50"
+        className={field}
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      <span className="text-[11px] leading-relaxed text-muted">
-        {options.length > 0 ? `${options.length} suggestions available.` : "No suggestions yet."}
-      </span>
     </label>
   );
 }
@@ -192,12 +152,11 @@ function FilterSelect({
   onChange(value: string): void;
   options: Array<[string, string]>;
 }) {
-  const selectedLabel = options.find(([optionValue]) => optionValue === value)?.[1] ?? value;
   const selectId = useId();
 
   return (
-    <label htmlFor={selectId} className="group grid gap-1.5">
-      <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">{label}</span>
+    <label htmlFor={selectId} className="grid gap-1.5">
+      <span className="text-[13px] text-muted">{label}</span>
       <SelectInput
         id={selectId}
         value={value}
@@ -206,7 +165,6 @@ function FilterSelect({
         ariaLabel={label}
         highlighted={value !== "all"}
       />
-      <span className="text-[11px] leading-relaxed text-muted">Selected: {selectedLabel}</span>
     </label>
   );
 }

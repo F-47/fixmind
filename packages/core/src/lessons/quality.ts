@@ -49,11 +49,7 @@ export interface LessonQualityHint {
   autofill?: string;
 }
 
-// A field only counts as a generic placeholder if, once the matched
-// boilerplate phrase is removed, nothing specific is left - i.e. the field
-// IS basically the boilerplate, not a real sentence that happens to start
-// with it (e.g. "Fixed the bug by changing X because Y" is specific even
-// though it starts with "fixed the bug").
+// "Fixed the bug by changing X because Y" is specific even though it opens with boilerplate.
 function isGenericPlaceholder(value: string): boolean {
   const match = GENERIC_PHRASE_PATTERN.exec(value);
   if (!match) return false;
@@ -67,12 +63,6 @@ export interface LessonQualityResult {
   fieldHints: LessonQualityHint[];
 }
 
-/**
- * Decides whether a lesson is a "real" learning-worthy fix versus a mechanical
- * change or a shallow restatement of the same sentence across fields. This is
- * the enforcement side of the MCP_INSTRUCTIONS checklist: the AI is told what
- * a good lesson looks like, and this function rejects lessons that ignore it.
- */
 export function assessLessonQuality(input: LessonInput): LessonQualityResult {
   const errors: string[] = [];
   const warnings: string[] = [];

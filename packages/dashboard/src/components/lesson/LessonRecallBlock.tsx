@@ -1,44 +1,11 @@
-import { Check, ChevronDown, Minus, X } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import type { ReactNode } from "react";
+import { LessonSection } from "@/components/lesson/LessonSection";
+import type { LessonSectionInfo } from "@/components/lesson/lessonSections";
 import { cn } from "@/components/shared/cn";
+import { field, secondaryButton } from "@/components/shared/controlStyles";
+import { type SelfCheck, SelfCheckButtons } from "@/components/shared/SelfCheckButtons";
 import { recallCoverage } from "@/lib/recall";
-
-export type SelfCheck = "got" | "partial" | "missed";
-
-export function LessonSelfCheckButtons({
-  value,
-  onChange,
-}: {
-  value?: SelfCheck;
-  onChange(value: SelfCheck): void;
-}) {
-  const base = "flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 transition";
-  return (
-    <div className="mt-3 mb-1 flex gap-5 font-mono text-[10px] uppercase tracking-[.2em]">
-      <button
-        type="button"
-        className={cn(base, value === "got" ? "text-positive" : "text-muted hover:text-ink")}
-        onClick={() => onChange("got")}
-      >
-        <Check className="size-3" /> Nailed it
-      </button>
-      <button
-        type="button"
-        className={cn(base, value === "partial" ? "text-accent" : "text-muted hover:text-ink")}
-        onClick={() => onChange("partial")}
-      >
-        <Minus className="size-3" /> Partly
-      </button>
-      <button
-        type="button"
-        className={cn(base, value === "missed" ? "text-danger" : "text-muted hover:text-ink")}
-        onClick={() => onChange("missed")}
-      >
-        <X className="size-3" /> Missed it
-      </button>
-    </div>
-  );
-}
 
 export function LessonExplanationCoverageHint({
   answer,
@@ -52,7 +19,7 @@ export function LessonExplanationCoverageHint({
 
   if (trimmed.split(/\s+/).length < 4) {
     return (
-      <p className="mt-3 text-sm leading-relaxed text-muted italic">
+      <p className="mt-3 text-sm leading-relaxed text-muted">
         That&rsquo;s a short answer - before you self-check, try writing a full sentence explaining
         the reasoning, not just naming the topic.
       </p>
@@ -63,7 +30,7 @@ export function LessonExplanationCoverageHint({
   if (!hasSignal || ratio >= 0.5) return null;
 
   return (
-    <p className="mt-3 text-sm leading-relaxed text-muted italic">
+    <p className="mt-3 text-sm leading-relaxed text-muted">
       Your answer may not cover: {missingTerms.slice(0, 4).join(", ")}. Re-read the explanation
       above - if your reasoning gets to the same idea in different words, "Nailed it" is still fair,
       but if it doesn&rsquo;t, mark this "Partly" or "Missed it" instead.
@@ -72,7 +39,7 @@ export function LessonExplanationCoverageHint({
 }
 
 export interface LessonRecallBlockProps {
-  title: string;
+  section: LessonSectionInfo;
   prompt: string;
   referenceText: string;
   reviewMode: boolean;
@@ -86,7 +53,7 @@ export interface LessonRecallBlockProps {
 }
 
 export function LessonRecallBlock({
-  title,
+  section,
   prompt,
   referenceText,
   reviewMode,
@@ -99,50 +66,55 @@ export function LessonRecallBlock({
   reveal,
 }: LessonRecallBlockProps) {
   if (!reviewMode) {
-    return (
-      <>
-        <h2 className="mt-10 mb-4 border-t border-line pt-8 text-2xl font-semibold tracking-tight">
-          {title}
-        </h2>
-        {reveal}
-      </>
-    );
+    return <LessonSection section={section}>{reveal}</LessonSection>;
   }
 
   return (
-    <>
-      <h2 className="mt-10 mb-4 border-t border-line pt-8 text-2xl font-semibold tracking-tight">
-        {title}
-      </h2>
-      <div>
-        <p className="text-sm leading-relaxed text-muted">{prompt}</p>
-        <textarea
-          className="mt-3 min-h-24 w-full border border-line bg-surface p-3 text-ink outline-none focus:border-accent"
-          value={answer}
-          onChange={(event) => onAnswerChange(event.target.value)}
-          placeholder="Answer in your own words before revealing"
-        />
-        <button
-          type="button"
-          className="mt-3 flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-mono text-[10px] uppercase tracking-[.2em] text-muted transition hover:text-accent"
-          onClick={onToggleReveal}
-        >
-          <ChevronDown className={cn("size-3 transition-transform", revealed && "rotate-180")} />
-          {revealed ? "Hide" : "Reveal"}
-        </button>
-        <div
-          className={cn(
-            "mt-3 grid transition-[grid-template-rows] duration-300 ease-out",
-            revealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-          )}
-        >
-          <div className="overflow-hidden">
-            {reveal}
-            <LessonExplanationCoverageHint answer={answer} reference={referenceText} />
-            <LessonSelfCheckButtons value={check} onChange={onCheck} />
-          </div>
+    <LessonSection section={section}>
+      <p className="text-base leading-relaxed text-muted">{prompt}</p>
+      <textarea
+        aria-label={section.title}
+        className={cn(field, "mt-3 min-h-28 p-3 text-base")}
+        value={answer}
+        onChange={(event) => onAnswerChange(event.target.value)}
+        placeholder="Answer in your own words before revealing"
+      />
+      <button type="button" className={cn(secondaryButton, "mt-3")} onClick={onToggleReveal}>
+        <RevealLabel revealed={revealed} />
+      </button>
+      <RevealRegion revealed={revealed}>
+        {reveal}
+        <LessonExplanationCoverageHint answer={answer} reference={referenceText} />
+        <div className="mt-4">
+          <SelfCheckButtons value={check} onChange={onCheck} />
         </div>
-      </div>
+      </RevealRegion>
+    </LessonSection>
+  );
+}
+
+export function RevealLabel({ revealed }: { revealed: boolean }) {
+  const Icon = revealed ? EyeOff : Eye;
+  return (
+    <>
+      <Icon className="size-4" />
+      {revealed ? "Hide answer" : "Reveal answer"}
     </>
+  );
+}
+
+export function RevealRegion({ revealed, children }: { revealed: boolean; children: ReactNode }) {
+  return (
+    <div
+      inert={!revealed}
+      className={cn(
+        "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+        revealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+      )}
+    >
+      <div className="overflow-hidden">
+        <div className="pt-5 pb-0.5">{children}</div>
+      </div>
+    </div>
   );
 }

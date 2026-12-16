@@ -15,8 +15,6 @@ export function significantWords(value: string): Set<string> {
   );
 }
 
-// Fraction of `a`'s significant words that also appear in `b` - high values
-// mean `a` is mostly a reshuffling of `b`'s vocabulary rather than new content.
 export function overlapRatio(a: string, b: string): number {
   const wordsA = significantWords(a);
   if (wordsA.size === 0) return 0;

@@ -25,7 +25,6 @@ async function saveLesson(
   const gitAutofill = buildGitAutofill(git);
   showWorkingTree(git.stat, interactive);
   const draft = await buildLessonDraft({
-    git,
     interactive,
     options,
     template,
@@ -60,7 +59,6 @@ function reportSavedLesson(
 }
 
 interface LessonDraftContext {
-  git: ReturnType<typeof readGitContext>;
   interactive: boolean;
   options: Record<string, string | boolean>;
   template?: LessonTemplate;
@@ -68,7 +66,7 @@ interface LessonDraftContext {
 }
 
 async function buildLessonDraft(context: LessonDraftContext): Promise<Record<string, unknown>> {
-  const { git, interactive, options, template, autofill: gitAutofill } = context;
+  const { interactive, options, template, autofill: gitAutofill } = context;
   const reader = createLessonFieldReader(interactive, options);
   const textFields = await readRequiredTextFields(reader, context);
   return {
@@ -79,7 +77,6 @@ async function buildLessonDraft(context: LessonDraftContext): Promise<Record<str
     filesChanged: await readFilesChanged(reader, gitAutofill.filesChanged),
     reviewQuestions: [await readReviewQuestion(reader, template)],
     understanding: optionString(options.understanding) ?? "unknown",
-    sourceDiff: git.sourceDiff,
     tags: await readTags(reader),
   };
 }
