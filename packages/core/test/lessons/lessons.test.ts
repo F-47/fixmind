@@ -7,7 +7,7 @@ import {
   createLessons,
   LessonRejectedError,
   type Lessons,
-  MAX_TEACHING_FIELD_LENGTH,
+  MAX_FIELD_LENGTH,
   pushOnFlush,
 } from "../../src/lessons/index.js";
 import { installStarterLessons, starterLessonCount } from "../../src/starter-lessons/index.js";
@@ -230,7 +230,7 @@ test("length and line-break rules apply only to the fields being edited", () => 
   withLessons((lessons, store) => {
     const legacy = store.save({
       ...fixture("pass"),
-      context: "x".repeat(MAX_TEACHING_FIELD_LENGTH.context + 1),
+      context: "x".repeat(MAX_FIELD_LENGTH.context + 1),
       codeExample: String.raw`const a = 1;\nconst b = 2;\n`,
     });
 
@@ -238,8 +238,7 @@ test("length and line-break rules apply only to the fields being edited", () => 
     assert.equal(retitled.title, "Clearer title");
 
     assert.throws(
-      () =>
-        lessons.edit(legacy.id, { howToSpot: "y".repeat(MAX_TEACHING_FIELD_LENGTH.howToSpot + 1) }),
+      () => lessons.edit(legacy.id, { howToSpot: "y".repeat(MAX_FIELD_LENGTH.howToSpot + 1) }),
       /howToSpot must be at most/,
     );
     assert.throws(

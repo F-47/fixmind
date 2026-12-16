@@ -5,14 +5,11 @@
 
 Fixmind is a local-first CLI and MCP server. It records short learning lessons after meaningful coding fixes, then reuses reviewed lessons as memory when a new task looks familiar. Everything stays on your machine and connects to your AI agents through the Model Context Protocol (MCP).
 
-## What's new in 1.0.34
+## What's new in 1.0.35
 
-- Change your sync passphrase with `fixmind sync change-passphrase`, even if you forgot the old one, as long as one device still syncs. If none does, `fixmind sync reset` starts over from this device.
-- Sync no longer signs you out about an hour after it runs, and signing in again on the same device doesn't ask for your passphrase.
-- Large lesson collections now sync without timing out, and an older copy on one device no longer overwrites a newer edit from another.
-- The dashboard has a new design, with separate Stats and Settings pages, visible filters, and lessons that are easier to read.
-- New lessons no longer store your project's full Git diff, so they are smaller and sync faster.
-- Security (from 1.0.33): `save_lesson` and `fixmind setup` no longer run programs or Git hooks placed in a project folder.
+- The sync panel in the dashboard's Settings is simpler: your status, account and last sync, and a problem only when there is one.
+- Every text field in a lesson now has a length limit, so lessons stay short enough to review. Longer lessons you already have are kept as they are.
+- From 1.0.34: change your sync passphrase with `fixmind sync change-passphrase`, sync that no longer signs you out after an hour, and a redesigned dashboard.
 
 ## Features
 

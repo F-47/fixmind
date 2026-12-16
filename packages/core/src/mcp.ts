@@ -10,7 +10,7 @@ import { buildGitAutofill } from "./git-autofill.js";
 import {
   createLessons,
   formatLessonQualityFeedback,
-  MAX_TEACHING_FIELD_LENGTH,
+  MAX_FIELD_LENGTH,
   pushInBackground,
 } from "./lessons/index.js";
 import { buildMcpInstructions } from "./mcp-instructions.js";
@@ -24,6 +24,7 @@ const reviewQuestionSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.question)
     .describe(
       "A TRANSFER question - apply the lesson to a different situation, spot the same mistake elsewhere, or predict an outcome. Do not ask 'what did you change' or 'summarize the fix'.",
     ),
@@ -31,6 +32,7 @@ const reviewQuestionSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.expectedAnswer)
     .describe(
       "The reasoning a developer who understood rootCause/takeaway would give - not just a description of the diff.",
     ),
@@ -63,12 +65,13 @@ export const lessonInputSchema = z.object({
     .describe(
       "RECOMMENDED. Absolute path of the repository you fixed. Fixmind reads its git diff to fill in missing fields and shows the lesson in that project's future sessions.",
     ),
-  title: z.string().trim().min(1),
-  originalPrompt: z.string().default(""),
+  title: z.string().trim().min(1).max(MAX_FIELD_LENGTH.title),
+  originalPrompt: z.string().max(MAX_FIELD_LENGTH.originalPrompt).default(""),
   problem: z
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.problem)
     .describe(
       "The user-visible SYMPTOM - what broke, what error appeared, or what was observed. The 'what happened', not the 'why'.",
     ),
@@ -76,6 +79,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.mistake)
     .describe(
       "The wrong assumption or approach in the code that caused the symptom - the flawed thinking, not just the line that changed.",
     ),
@@ -83,6 +87,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.rootCause)
     .describe(
       "WHY the mistake produced the symptom. Must add information beyond problem and mistake, not restate either of them.",
     ),
@@ -90,12 +95,13 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.fixSummary)
     .describe("WHY the new code avoids the root cause - not just what code changed."),
   context: z
     .string()
     .trim()
     .min(40)
-    .max(MAX_TEACHING_FIELD_LENGTH.context)
+    .max(MAX_FIELD_LENGTH.context)
     .describe(
       "REQUIRED. 'The situation': 1-3 sentences on what was being built and what was observed, in general terms a reader who never saw this project can follow. No file paths or internal project names.",
     ),
@@ -103,7 +109,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(150)
-    .max(MAX_TEACHING_FIELD_LENGTH.conceptExplanation)
+    .max(MAX_FIELD_LENGTH.conceptExplanation)
     .describe(
       "REQUIRED. 'How it really works': explain the underlying mechanism (how the API, runtime, or language feature actually behaves and why that produces the symptom) the way you would teach a teammate. A short paragraph, not a one-line rule.",
     ),
@@ -111,7 +117,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(40)
-    .max(MAX_TEACHING_FIELD_LENGTH.howToSpot)
+    .max(MAX_FIELD_LENGTH.howToSpot)
     .describe(
       "REQUIRED. 'How to spot it next time': the observable symptom plus one or two concrete checks that confirm this cause, so the developer can recognize it without an AI.",
     ),
@@ -119,7 +125,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(MAX_TEACHING_FIELD_LENGTH.relatedPitfalls)
+    .max(MAX_FIELD_LENGTH.relatedPitfalls)
     .optional()
     .describe(
       "RECOMMENDED. 'Where else this bites': other forms the same mistake takes, in one to three short items.",
@@ -128,6 +134,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.takeaway)
     .describe(
       "REQUIRED. One plain sentence the developer should memorize. Example: 'Always revoke object URLs when a component unmounts.'",
     ),
@@ -135,6 +142,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.mistakePattern)
     .optional()
     .describe(
       "STRONGLY RECOMMENDED. A 2–4 word reusable category. Examples: Missing cleanup, Stale closure, Off-by-one, Wrong event lifetime.",
@@ -143,32 +151,37 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.whenNotApplicable)
     .describe(
       "REQUIRED. When would this fix/advice NOT apply - a different framework version, a context where the same code is actually correct, or a case needing a different fix. Forces the lesson to state its scope, not just the one fix.",
     ),
   concepts: z.array(z.string().trim().min(1)).optional(),
   filesChanged: z.array(z.string().trim().min(1)).default([]),
-  codeExample: z.string().optional(),
+  codeExample: z.string().max(MAX_FIELD_LENGTH.codeExample).optional(),
   badCodeExample: z
     .string()
+    .max(MAX_FIELD_LENGTH.badCodeExample)
     .optional()
     .describe(
       "STRONGLY RECOMMENDED when code is involved. A minimal snippet showing the mistake. Omit only for concept-only lessons with no code change.",
     ),
   goodCodeExample: z
     .string()
+    .max(MAX_FIELD_LENGTH.goodCodeExample)
     .optional()
     .describe(
       "STRONGLY RECOMMENDED when code is involved. The corrected snippet. Must pair with badCodeExample.",
     ),
   codeExplanation: z
     .string()
+    .max(MAX_FIELD_LENGTH.codeExplanation)
     .optional()
     .describe(
       "A short explanation of the key difference between the broken and corrected examples.",
     ),
   practiceTask: z
     .string()
+    .max(MAX_FIELD_LENGTH.practiceTask)
     .optional()
     .describe("A small exercise the developer can do without copying the fix."),
   reviewQuestions: z.array(reviewQuestionSchema).min(1),
@@ -193,6 +206,7 @@ export const lessonInputSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(MAX_FIELD_LENGTH.supersedeReason)
     .optional()
     .describe(
       "Use together with supersedesLessonId. One sentence on what was wrong with the old lesson and why this one replaces it.",

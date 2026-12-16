@@ -1,4 +1,5 @@
 import type { GitContext } from "./git.js";
+import { MAX_FIELD_LENGTH } from "./lessons/index.js";
 
 export interface GitAutofill {
   filesChanged: string[];
@@ -101,7 +102,8 @@ function extractCodeExample(sourceDiff?: string): string | undefined {
 
   const cleaned = trimBlankEdges(snippet);
   if (!sawAddition || cleaned.length < 2) return undefined;
-  return cleaned.join("\n");
+  const example = cleaned.join("\n");
+  return example.length <= MAX_FIELD_LENGTH.codeExample ? example : undefined;
 }
 
 function trimBlankEdges(lines: string[]): string[] {

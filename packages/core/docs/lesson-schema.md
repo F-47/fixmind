@@ -31,6 +31,15 @@ This page shows the shape of a Fixmind lesson. Every lesson saved by an AI agent
 
 Fields not listed above (`id`, `createdAt`, `updatedAt`, `tool`, `nextReviewAt`, `reviewCount`, `ease`, `lastIntervalDays`, `status`) are assigned by Fixmind, not by the caller.
 
+Text fields have a maximum length, and a lesson over a limit is rejected with the name of the field:
+
+- `title` and `mistakePattern`: 200 characters
+- `context`: 1,500
+- `howToSpot` and `relatedPitfalls`: 2,500
+- `conceptExplanation`: 5,000
+- each code example: 3,000
+- every other text field, and each review question and answer: 2,000
+
 ## Quality gate
 
 Before an AI-saved lesson or `save-ai-summary` entry is stored, Fixmind checks whether it is actually worth keeping.
