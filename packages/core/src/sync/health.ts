@@ -26,9 +26,9 @@ const NEXT_ACTION: Record<SyncHealthState, string> = {
   local_only:
     "Continue in local-only mode, or reconnect this device when you want encrypted sync available in the dashboard.",
   needs_reauth:
-    "Reconnect this device to restore encrypted sync, then use Retry status here to confirm the session is healthy again.",
+    "Reconnect this device to restore encrypted sync, then use Check again here to confirm the session is healthy again.",
   unavailable:
-    "Use Retry status to check this device again after your account or connection issue is resolved.",
+    "Use Check again to check this device after your account or connection issue is resolved.",
   unsynced_changes:
     "Use Sync now to upload the pending local lesson changes and then pull back the latest remote state.",
   up_to_date:

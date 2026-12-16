@@ -1,12 +1,4 @@
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CloudOff,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-} from "lucide-react";
-import { useMemo } from "react";
+import { CloudOff, CloudUpload, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ConnectSync, LOGIN_COMMAND, ProPlanLink } from "@/components/settings/ConnectSync";
 import { CopyCommand } from "@/components/shared/CopyCommand";
 import { cn } from "@/components/shared/cn";
@@ -21,199 +13,143 @@ interface Props {
   onRefresh(): Promise<unknown>;
 }
 
-type SyncState =
-  | "loading"
-  | "local_only"
-  | "up_to_date"
-  | "unsynced_changes"
-  | "syncing"
-  | "needs_reauth"
-  | "unavailable";
-
 export function SyncSection({ syncMeta, refreshing, onRefresh }: Props) {
-  const presentation = useMemo(() => describeSync(syncMeta, refreshing), [syncMeta, refreshing]);
-  const needsPlan = syncMeta?.health.state === "unavailable" && !syncMeta.checkError;
-
   if (syncMeta?.health.state === "local_only") return <ConnectSync />;
+
+  const { icon: Icon, ...view } = describeSync(syncMeta, refreshing);
+  const needsPlan = !refreshing && isMissingPlan(syncMeta);
+  const problem = refreshing ? undefined : syncProblem(syncMeta);
 
   return (
     <section className={panel}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className={sectionTitle}>
-            <presentation.icon
-              className={cn("size-5", presentation.iconClass, refreshing && "animate-spin")}
-            />
-            {presentation.title}
+            <Icon className={cn("size-5", view.iconClass, refreshing && "animate-spin")} />
+            {view.title}
           </h2>
           <p className="mt-1 max-w-[65ch] text-base leading-relaxed text-muted">
-            {presentation.description}
+            {view.description}
           </p>
+          {problem && (
+            <p className="mt-2 max-w-[65ch] text-base leading-relaxed text-warn">{problem}</p>
+          )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {presentation.actionLabel && (
+        {syncMeta && (
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => void onRefresh()}
               disabled={refreshing}
               className={secondaryButton}
             >
-              {refreshing ? "Syncing" : presentation.actionLabel}
+              {refreshing ? "Syncing" : view.action}
             </button>
-          )}
-          {needsPlan && !refreshing && <ProPlanLink />}
-        </div>
+            {needsPlan && <ProPlanLink />}
+          </div>
+        )}
       </div>
 
-      {syncMeta?.needsReauth && (
+      {syncMeta?.needsReauth && !refreshing && (
         <div className="mt-4">
           <CopyCommand command={LOGIN_COMMAND} />
         </div>
       )}
 
-      <div className="mt-6 grid gap-x-8 gap-y-6 border-t border-line pt-6 sm:grid-cols-2">
-        <DetailCard
-          title="Status"
-          lines={[
-            `Current state: ${presentation.detailsLabel}`,
-            `Last successful sync: ${formatDateTime(syncMeta?.lastSuccessfulSyncAt)}`,
-            `Pending uploads on this device: ${syncMeta?.pendingPushCount ?? 0}`,
-          ]}
-        />
-        <DetailCard
-          title="This device"
-          lines={[
-            syncMeta?.email ? `Account: ${syncMeta.email}` : "Account: not connected",
-            `Last push: ${formatDateTime(syncMeta?.lastPushedAt)}`,
-            `Last pull: ${formatDateTime(syncMeta?.lastPulledAt)}`,
-            syncMeta?.syncEnabled
-              ? "Scope: all local lessons currently sync."
-              : "Scope: local-only until sync is active.",
-          ]}
-        />
-        <DetailCard
-          title="Latest issue"
-          lines={[syncMeta?.health.reason ?? "No recent sync errors were recorded on this device."]}
-        />
-        <DetailCard title="Next action" lines={nextActions(syncMeta, refreshing)} />
-      </div>
+      {syncMeta && (
+        <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-5">
+          {syncMeta.email && <Detail label="Account" value={syncMeta.email} />}
+          <Detail label="Last synced" value={formatDateTime(syncMeta.lastSuccessfulSyncAt)} />
+        </dl>
+      )}
     </section>
   );
 }
 
-function DetailCard({ title, lines }: { title: string; lines: string[] }) {
+function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <section>
-      <h3 className="text-sm font-semibold tracking-tight text-ink">{title}</h3>
-      <div className="mt-2 space-y-1 text-sm leading-relaxed text-muted">
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-      </div>
-    </section>
+    <div className="min-w-0">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="text-base break-words">{value}</dd>
+    </div>
   );
+}
+
+function isMissingPlan(syncMeta: SyncMeta | null): boolean {
+  return syncMeta?.health.state === "unavailable" && !syncMeta.checkError;
+}
+
+function syncProblem(syncMeta: SyncMeta | null): string | undefined {
+  if (!syncMeta || syncMeta.needsReauth || isMissingPlan(syncMeta)) return undefined;
+  return syncMeta.health.reason;
 }
 
 function describeSync(syncMeta: SyncMeta | null, refreshing: boolean) {
-  const state: SyncState = resolveSyncState(syncMeta, refreshing);
-  switch (state) {
-    case "loading":
+  if (refreshing)
+    return {
+      title: "Syncing",
+      description: "Getting the latest lessons from your other devices, then uploading yours.",
+      action: "Sync now",
+      icon: RefreshCw,
+      iconClass: "text-accent",
+    };
+
+  switch (syncMeta?.health.state) {
+    case "up_to_date":
       return {
-        state,
-        title: "Checking this device",
-        description: "Fixmind is loading the current sync state for this lesson store.",
-        detailsLabel: "Checking status",
-        actionLabel: undefined,
-        icon: RefreshCw,
-        iconClass: "text-muted",
+        title: "Sync is on",
+        description: "Every lesson on this device is encrypted and uploaded.",
+        action: "Sync now",
+        icon: ShieldCheck,
+        iconClass: "text-positive",
       };
-    case "syncing":
+    case "unsynced_changes":
       return {
-        state,
-        title: "Sync in progress",
-        description:
-          "Fixmind is pushing local lesson changes first, then pulling the latest remote updates back into this dashboard.",
-        detailsLabel: "Syncing now",
-        actionLabel: "Sync now",
-        icon: RefreshCw,
+        title: "Changes waiting to upload",
+        description: pendingChanges(syncMeta.pendingPushCount),
+        action: "Sync now",
+        icon: CloudUpload,
         iconClass: "text-accent",
       };
     case "needs_reauth":
       return {
-        state,
-        title: "Reconnect this device",
+        title: "Sign in again to keep syncing",
         description:
-          "Your saved sync session expired. Lessons stay local, but this device cannot sync again until you sign in again. Run this in your terminal, then retry.",
-        detailsLabel: "Needs re-login",
-        actionLabel: "Retry status",
+          "Your sign-in expired. Your lessons are safe on this device. Run this in your terminal, then check again.",
+        action: "Check again",
         icon: ShieldAlert,
         iconClass: "text-warn",
       };
-    case "unsynced_changes":
-      return {
-        state,
-        title: "Unsynced lesson changes",
-        description: `This device has ${syncMeta?.pendingPushCount ?? 0} local lesson change(s) waiting to upload.`,
-        detailsLabel: "Pending uploads",
-        actionLabel: "Sync now",
-        icon: AlertTriangle,
-        iconClass: "text-accent",
-      };
-    case "up_to_date":
-      return {
-        state,
-        title: "Up to date",
-        description: "This device is connected and no local lesson changes are waiting to sync.",
-        detailsLabel: "Healthy",
-        actionLabel: "Sync now",
-        icon: ShieldCheck,
-        iconClass: "text-positive",
-      };
     case "unavailable":
-      if (!syncMeta?.checkError)
-        return {
-          state,
-          title: "Signed in, without an active plan",
-          description:
-            "Sync needs an active Pro plan on this account. Your lessons stay safe on this device until then.",
-          detailsLabel: "No active plan",
-          actionLabel: "Retry status",
-          icon: CloudOff,
-          iconClass: "text-warn",
-        };
-      return {
-        state,
-        title: "Sync is unavailable",
-        description:
-          "Fixmind could not check your sync status. Your lessons stay safe on this device; try again in a moment.",
-        detailsLabel: "Unavailable",
-        actionLabel: "Retry status",
-        icon: CloudOff,
-        iconClass: "text-muted",
-      };
+      return isMissingPlan(syncMeta)
+        ? {
+            title: "Sync needs an active plan",
+            description:
+              "You're signed in, but this account has no active Pro plan. Your lessons stay safe on this device.",
+            action: "Check again",
+            icon: CloudOff,
+            iconClass: "text-warn",
+          }
+        : {
+            title: "Can't check sync right now",
+            description: "Your lessons are safe on this device. Try again in a moment.",
+            action: "Check again",
+            icon: CloudOff,
+            iconClass: "text-muted",
+          };
     default:
       return {
-        state,
-        title: "Local-only mode",
-        description: "Your lessons are saved on this device only until you connect encrypted sync.",
-        detailsLabel: "Local only",
-        actionLabel: undefined,
-        icon: CheckCircle2,
+        title: "Checking sync",
+        description: "Looking up this device's sync status.",
+        action: "Check again",
+        icon: RefreshCw,
         iconClass: "text-muted",
       };
   }
 }
 
-function resolveSyncState(syncMeta: SyncMeta | null, refreshing: boolean): SyncState {
-  if (refreshing) return "syncing";
-  if (!syncMeta) return "loading";
-  return syncMeta.health.state;
-}
-
-function nextActions(syncMeta: SyncMeta | null, refreshing: boolean): string[] {
-  if (refreshing)
-    return [
-      "Wait for the current sync cycle to finish. The dashboard is uploading local lessons, then checking for remote updates.",
-    ];
-  return [syncMeta?.health.nextAction ?? "Checking this device's sync status."];
+function pendingChanges(count: number): string {
+  return count === 1
+    ? "1 change on this device is not uploaded yet."
+    : `${count} changes on this device are not uploaded yet.`;
 }

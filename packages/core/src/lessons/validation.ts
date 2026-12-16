@@ -13,23 +13,37 @@ function isWebUrl(value: string): boolean {
   return protocol === "http:" || protocol === "https:";
 }
 
-export const MAX_TEACHING_FIELD_LENGTH = {
+export const MAX_FIELD_LENGTH = {
+  title: 200,
+  originalPrompt: 2000,
+  problem: 2000,
+  mistake: 2000,
+  rootCause: 2000,
+  fixSummary: 2000,
   context: 1500,
   conceptExplanation: 5000,
   howToSpot: 2500,
   relatedPitfalls: 2500,
+  takeaway: 2000,
+  mistakePattern: 200,
+  whenNotApplicable: 2000,
+  codeExample: 3000,
+  badCodeExample: 3000,
+  goodCodeExample: 3000,
+  codeExplanation: 2000,
+  practiceTask: 2000,
+  question: 2000,
+  expectedAnswer: 2000,
+  supersedeReason: 2000,
 } as const;
 
-function boundedOptionalString(
-  value: unknown,
-  field: keyof typeof MAX_TEACHING_FIELD_LENGTH,
-): string | undefined {
-  const text = optionalString(value);
-  const max = MAX_TEACHING_FIELD_LENGTH[field];
-  if (text !== undefined && text.length > max) {
-    throw new Error(`Invalid lesson: ${field} must be at most ${max} characters.`);
+type BoundedField = keyof typeof MAX_FIELD_LENGTH;
+
+function assertMaxLength(text: string, field: BoundedField, label: string = field): void {
+  const max = MAX_FIELD_LENGTH[field];
+  if (text.length > max) {
+    throw new Error(`Invalid lesson: ${label} must be at most ${max} characters.`);
   }
-  return text;
 }
 
 function optionalString(value: unknown): string | undefined {
@@ -114,13 +128,13 @@ export function validateLessonInput(value: unknown): LessonInput {
       throw new Error(`Invalid lesson: reviewQuestions[${index}] must be an object.`);
     }
     const question = item as Record<string, unknown>;
-    return {
-      question: requiredString(question.question, `reviewQuestions[${index}].question`),
-      expectedAnswer: requiredString(
-        question.expectedAnswer,
-        `reviewQuestions[${index}].expectedAnswer`,
-      ),
+    const read = (field: "question" | "expectedAnswer") => {
+      const label = `reviewQuestions[${index}].${field}`;
+      const text = requiredString(question[field], label);
+      assertMaxLength(text, field, label);
+      return text;
     };
+    return { question: read("question"), expectedAnswer: read("expectedAnswer") };
   });
 
   const nextReviewAt = input.nextReviewAt;
@@ -141,7 +155,7 @@ export function validateLessonInput(value: unknown): LessonInput {
   if (badCodeExample) assertRealLineBreaks(badCodeExample, "badCodeExample");
   if (goodCodeExample) assertRealLineBreaks(goodCodeExample, "goodCodeExample");
 
-  return {
+  const lesson: LessonInput = {
     tool: tool.trim(),
     projectPath: typeof input.projectPath === "string" ? input.projectPath : undefined,
     title: requiredString(input.title, "title"),
@@ -150,10 +164,10 @@ export function validateLessonInput(value: unknown): LessonInput {
     mistake: requiredString(input.mistake, "mistake"),
     rootCause: requiredString(input.rootCause, "rootCause"),
     fixSummary: requiredString(input.fixSummary, "fixSummary"),
-    context: boundedOptionalString(input.context, "context"),
-    conceptExplanation: boundedOptionalString(input.conceptExplanation, "conceptExplanation"),
-    howToSpot: boundedOptionalString(input.howToSpot, "howToSpot"),
-    relatedPitfalls: boundedOptionalString(input.relatedPitfalls, "relatedPitfalls"),
+    context: optionalString(input.context),
+    conceptExplanation: optionalString(input.conceptExplanation),
+    howToSpot: optionalString(input.howToSpot),
+    relatedPitfalls: optionalString(input.relatedPitfalls),
     takeaway: requiredString(input.takeaway, "takeaway"),
     mistakePattern:
       typeof input.mistakePattern === "string" ? input.mistakePattern.trim() : undefined,
@@ -177,6 +191,16 @@ export function validateLessonInput(value: unknown): LessonInput {
     supersedeReason:
       typeof input.supersedeReason === "string" ? input.supersedeReason.trim() : undefined,
   };
+  assertFieldLengths(lesson);
+  return lesson;
+}
+
+// Lessons saved before the limits existed may be longer, and must stay editable.
+function assertFieldLengths(changes: Partial<LessonInput>, current: Partial<LessonInput> = {}) {
+  for (const field of BOUNDED_LESSON_FIELDS) {
+    const text = changes[field];
+    if (text && text !== current[field]) assertMaxLength(text, field);
+  }
 }
 
 export function parseUnderstanding(value: unknown): Understanding {
@@ -197,16 +221,21 @@ const REQUIRED_TEXT_FIELDS = [
   "takeaway",
   "whenNotApplicable",
 ] as const;
-const TEACHING_FIELDS = Object.keys(MAX_TEACHING_FIELD_LENGTH) as Array<
-  keyof typeof MAX_TEACHING_FIELD_LENGTH
->;
+const TEACHING_FIELDS = ["context", "conceptExplanation", "howToSpot", "relatedPitfalls"] as const;
 const CODE_FIELDS = ["codeExample", "badCodeExample", "goodCodeExample"] as const;
 const PLAIN_TEXT_FIELDS = ["mistakePattern", "codeExplanation", "practiceTask"] as const;
 
-type RequiredTextField = (typeof REQUIRED_TEXT_FIELDS)[number];
+const BOUNDED_LESSON_FIELDS = [
+  ...REQUIRED_TEXT_FIELDS,
+  ...TEACHING_FIELDS,
+  ...CODE_FIELDS,
+  ...PLAIN_TEXT_FIELDS,
+  "originalPrompt",
+  "supersedeReason",
+] as const;
 
 export function validateLessonEdit(
-  current: Partial<Record<RequiredTextField, string>>,
+  current: Partial<LessonInput>,
   changes: Partial<LessonInput>,
 ): Partial<LessonInput> {
   const edit: Partial<LessonInput> = {};
@@ -215,8 +244,7 @@ export function validateLessonEdit(
     else edit[field] = requiredString(changes[field], field);
   }
   for (const field of TEACHING_FIELDS) {
-    if (changes[field] !== undefined)
-      edit[field] = boundedOptionalString(changes[field], field) ?? "";
+    if (changes[field] !== undefined) edit[field] = optionalString(changes[field]) ?? "";
   }
   for (const field of CODE_FIELDS) {
     const value = changes[field]?.trim();
@@ -237,5 +265,6 @@ export function validateLessonEdit(
   if (changes.understanding !== undefined) {
     edit.understanding = parseUnderstanding(changes.understanding);
   }
+  assertFieldLengths(edit, current);
   return edit;
 }

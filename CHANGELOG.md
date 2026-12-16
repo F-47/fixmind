@@ -4,6 +4,13 @@ All notable changes to the `fixmind` package are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.35]
+
+### Changed
+
+- Every text field in a lesson now has a length limit: 200 characters for titles, 2,000 for most text and 3,000 for each code example. Lessons that are already longer stay as they are and can still be edited.
+- The sync panel in Settings is shorter: it shows the status, your account and the last sync, and a problem only when there is one.
+
 ## [1.0.34]
 
 ### Added

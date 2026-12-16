@@ -7,7 +7,7 @@ export {
 } from "./lessons.js";
 export { assessLessonQuality, formatLessonQualityFeedback } from "./quality.js";
 export {
-  MAX_TEACHING_FIELD_LENGTH,
+  MAX_FIELD_LENGTH,
   parseUnderstanding,
   validateLessonInput,
 } from "./validation.js";

@@ -35,7 +35,7 @@ function syncMetaFromError(caught: unknown, previous?: SyncMeta | null): SyncMet
       state: "unavailable",
       reason: message,
       nextAction:
-        "Use Retry status to check this device again after the local Fixmind service is reachable.",
+        "Use Check again to check this device after the local Fixmind service is reachable.",
     },
   };
 }
