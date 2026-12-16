@@ -1,18 +1,17 @@
 import { stdin, stdout } from "node:process";
 import { log, password } from "@clack/prompts";
-import {
-  common,
-  greenText,
-  intro,
-  optionString,
-  startSpinner,
-  terminalLink,
-  text,
-  unwrap,
-} from "../cli-utils.js";
+import { common, greenText, intro, optionString, unwrap } from "../cli-utils.js";
 import { createLessonStore, initializeDataDirectory } from "../storage/index.js";
-import { createSyncEngine, PRICING_URL } from "../sync/index.js";
+import { createSyncEngine, PRICING_URL, type SyncEngine } from "../sync/index.js";
 import type { CommandDefinition } from "./registry.js";
+import {
+  readEmailAndPassword,
+  resolveSupabaseCredentials,
+  type SupabaseCredentials,
+  signInWithGithub,
+  usesPasswordLogin,
+  withSyncSpinner,
+} from "./sign-in.js";
 
 export const loginCommand: CommandDefinition = {
   names: ["login"],
@@ -31,9 +30,7 @@ export const logoutCommand: CommandDefinition = {
   run: () => runLogout(),
 };
 
-const DEFAULT_SUPABASE_URL = "https://jpczzgekindvuivnwjuw.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpwY3p6Z2VraW5kdnVpdm53anV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIwNzEyMjEsImV4cCI6MjA5NzY0NzIyMX0.qG-9H5BZi3sKHVQrzL3iI9ALmJgoTizLCU4Bxzpw0Bo";
+const CONNECTING = "Connecting sync. A first upload can take a few minutes...";
 
 async function runLogin(options: Record<string, string | boolean>): Promise<void> {
   initializeDataDirectory();
@@ -41,11 +38,14 @@ async function runLogin(options: Record<string, string | boolean>): Promise<void
   const interactive = stdin.isTTY && stdout.isTTY;
   try {
     const engine = createSyncEngine(store);
-    const { supabaseUrl, supabaseAnonKey } = resolveSupabaseCredentials(options);
+    const credentials = resolveSupabaseCredentials(options);
 
     if (interactive) intro("Fixmind login", common);
 
-    const result = await performLogin(engine, options, interactive, supabaseUrl, supabaseAnonKey);
+    const result = await performLogin(
+      { engine, credentials, interactive, fixedPassphrase: optionString(options.passphrase) },
+      options,
+    );
 
     const message = result.entitled
       ? greenText(`Logged in as ${result.email}. Sync is active.`)
@@ -81,168 +81,55 @@ function isIncorrectPassphraseError(error: unknown): boolean {
   return /Incorrect passphrase for this sync account/i.test(message);
 }
 
-function resolveSupabaseCredentials(options: Record<string, string | boolean>): {
-  supabaseUrl: string;
-  supabaseAnonKey: string;
-} {
-  return {
-    supabaseUrl:
-      optionString(options.url) ?? process.env.FIXMIND_SUPABASE_URL ?? DEFAULT_SUPABASE_URL,
-    supabaseAnonKey:
-      optionString(options.key) ??
-      process.env.FIXMIND_SUPABASE_ANON_KEY ??
-      DEFAULT_SUPABASE_ANON_KEY,
-  };
+interface LoginContext {
+  engine: SyncEngine;
+  credentials: SupabaseCredentials;
+  interactive: boolean;
+  fixedPassphrase: string | undefined;
 }
 
-type LoginResult = Awaited<ReturnType<ReturnType<typeof createSyncEngine>["login"]>>;
+type LoginResult = Awaited<ReturnType<LoginContext["engine"]["login"]>>;
 
 async function performLogin(
-  engine: ReturnType<typeof createSyncEngine>,
+  context: LoginContext,
   options: Record<string, string | boolean>,
-  interactive: boolean,
-  supabaseUrl: string,
-  supabaseAnonKey: string,
 ): Promise<LoginResult> {
-  const usePasswordLogin = Boolean(optionString(options.email) || options["password-login"]);
-  const fixedPassphrase = optionString(options.passphrase);
-  if (usePasswordLogin) {
-    return loginWithPassword(
-      engine,
-      options,
-      interactive,
-      supabaseUrl,
-      supabaseAnonKey,
-      fixedPassphrase,
-    );
+  if (usesPasswordLogin(options)) {
+    return loginWithPassword(context, options);
   }
-  return interactive
-    ? loginWithGithubInteractive(engine, supabaseUrl, supabaseAnonKey, fixedPassphrase)
-    : loginWithGithubNonInteractive(engine, supabaseUrl, supabaseAnonKey, fixedPassphrase);
+
+  const { engine, credentials, interactive, fixedPassphrase } = context;
+  const account = await signInWithGithub(engine, credentials, interactive);
+
+  if (!fixedPassphrase) {
+    const resumed = await withSyncSpinner(interactive, CONNECTING, () =>
+      engine.resumeGithubLogin(account),
+    );
+    if (resumed) {
+      console.log("Using the encryption key saved on this device.");
+      return resumed;
+    }
+  }
+
+  return retryIncorrectPassphrase(interactive, fixedPassphrase, async (passphrase) =>
+    withSyncSpinner(interactive, CONNECTING, () =>
+      engine.completeGithubLogin({ ...account, passphrase }),
+    ),
+  );
 }
 
 async function loginWithPassword(
-  engine: ReturnType<typeof createSyncEngine>,
+  { engine, credentials, interactive, fixedPassphrase }: LoginContext,
   options: Record<string, string | boolean>,
-  interactive: boolean,
-  supabaseUrl: string,
-  supabaseAnonKey: string,
-  fixedPassphrase: string | undefined,
 ): Promise<LoginResult> {
-  const email =
-    optionString(options.email) ??
-    (interactive
-      ? unwrap(await text({ message: "Email", ...common }))
-      : (() => {
-          throw new Error(
-            "Usage: fixmind login --email <email> --password <password> --passphrase <passphrase>",
-          );
-        })());
-  const userPassword =
-    optionString(options.password) ??
-    (interactive
-      ? unwrap(await password({ message: "Password", ...common }))
-      : (() => {
-          throw new Error("--password is required outside an interactive terminal.");
-        })());
+  const account = await readEmailAndPassword(options, interactive);
   return retryIncorrectPassphrase(interactive, fixedPassphrase, async (passphrase) => {
     return engine.login({
-      supabaseUrl,
-      supabaseAnonKey,
-      email,
-      password: userPassword,
+      ...credentials,
+      ...account,
       passphrase,
     });
   });
-}
-
-async function loginWithGithubInteractive(
-  engine: ReturnType<typeof createSyncEngine>,
-  supabaseUrl: string,
-  supabaseAnonKey: string,
-  fixedPassphrase: string | undefined,
-): Promise<LoginResult> {
-  let spinnerHandle = startSpinner("Opening your browser to sign in with GitHub...");
-  let fallbackUrl: string | undefined;
-  let githubSession: Awaited<ReturnType<typeof engine.loginWithGithub>>;
-  try {
-    githubSession = await engine.loginWithGithub({
-      supabaseUrl,
-      supabaseAnonKey,
-      onAuthUrl: (url) => {
-        fallbackUrl = url;
-        spinnerHandle.stop("Browser opened.");
-        log.message(`Didn't open? ${terminalLink("Click here to sign in", url)}`, common);
-        spinnerHandle = startSpinner("Waiting for authentication...");
-      },
-    });
-  } catch (error) {
-    spinnerHandle.stop("GitHub sign in failed.");
-    if (fallbackUrl) {
-      log.message(
-        `If the browser didn't open: ${terminalLink("Click here to sign in", fallbackUrl)}`,
-        common,
-      );
-    }
-    throw error;
-  }
-  spinnerHandle.stop("GitHub sign-in complete. Enter your sync passphrase.");
-  return completeGithubLogin(
-    engine,
-    supabaseUrl,
-    supabaseAnonKey,
-    githubSession,
-    fixedPassphrase,
-    true,
-  );
-}
-
-async function loginWithGithubNonInteractive(
-  engine: ReturnType<typeof createSyncEngine>,
-  supabaseUrl: string,
-  supabaseAnonKey: string,
-  fixedPassphrase: string | undefined,
-): Promise<LoginResult> {
-  const githubSession = await engine.loginWithGithub({
-    supabaseUrl,
-    supabaseAnonKey,
-    onAuthUrl: (url) =>
-      console.log(
-        `Opening your browser to sign in with GitHub...\nIf it doesn't open, visit: ${url}`,
-      ),
-  });
-  return completeGithubLogin(
-    engine,
-    supabaseUrl,
-    supabaseAnonKey,
-    githubSession,
-    fixedPassphrase,
-    false,
-  );
-}
-
-async function completeGithubLogin(
-  engine: ReturnType<typeof createSyncEngine>,
-  supabaseUrl: string,
-  supabaseAnonKey: string,
-  githubSession: {
-    email: string;
-    userId: string;
-    session: { accessToken: string; refreshToken: string };
-  },
-  fixedPassphrase: string | undefined,
-  interactive: boolean,
-): Promise<LoginResult> {
-  return retryIncorrectPassphrase(interactive, fixedPassphrase, async (passphrase) =>
-    engine.completeGithubLogin({
-      supabaseUrl,
-      supabaseAnonKey,
-      email: githubSession.email,
-      userId: githubSession.userId,
-      session: githubSession.session,
-      passphrase,
-    }),
-  );
 }
 
 async function runLogout(): Promise<void> {

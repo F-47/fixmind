@@ -67,9 +67,6 @@ export function captureSessionTokenFromUrl(): void {
 }
 
 function currentSessionToken(): string | undefined {
-  const desktopToken = (window as Window & { __FIXMIND_SESSION_TOKEN__?: string })
-    .__FIXMIND_SESSION_TOKEN__;
-  if (desktopToken) return desktopToken;
   try {
     return window.sessionStorage.getItem(SESSION_TOKEN_KEY) ?? sessionTokenFallback;
   } catch {

@@ -1,17 +1,14 @@
 import type { SyncedLessonStore } from "../storage/index.js";
 import {
+  type AccountKey,
   ensureUserRecord,
   establishKey,
+  findSavedKey,
   isAuthError,
   isEntitled,
   requireEntitlement,
 } from "./account.js";
-import {
-  createSupabaseBackend,
-  InvalidCredentialsError,
-  type SessionTokens,
-  type SyncBackend,
-} from "./backend.js";
+import { createSupabaseBackend, InvalidCredentialsError, type SyncBackend } from "./backend.js";
 import {
   clearSyncConfig,
   markSyncError,
@@ -22,77 +19,27 @@ import {
   type SyncConfig,
   writeSyncConfig,
 } from "./config.js";
-import { type SyncHealth, syncHealth } from "./health.js";
-import { pullStart } from "./reconcile.js";
-import { applyPulledRows, pendingPushCount, pushPendingLessons, withTimeout } from "./transfer.js";
-
-export interface LoginResult {
-  email: string;
-  entitled: boolean;
-  session: SessionTokens;
-}
-
-export interface GithubLoginResult {
-  email: string;
-  userId: string;
-  session: SessionTokens;
-}
-
-export interface SyncEngine {
-  login(params: {
-    supabaseUrl: string;
-    supabaseAnonKey: string;
-    email: string;
-    password: string;
-    passphrase: string;
-  }): Promise<LoginResult>;
-  loginWithGithub(params: {
-    supabaseUrl: string;
-    supabaseAnonKey: string;
-    onAuthUrl?: (url: string) => void;
-  }): Promise<GithubLoginResult>;
-  completeGithubLogin(params: {
-    supabaseUrl: string;
-    supabaseAnonKey: string;
-    email: string;
-    userId: string;
-    session: SessionTokens;
-    passphrase: string;
-  }): Promise<LoginResult>;
-  logout(): Promise<{ revoked: boolean }>;
-  status(): Promise<SyncStatus>;
-  push(): Promise<{ pushed: number }>;
-  pull(): Promise<{ pulled: number; applied: number; skipped: number }>;
-  run(): Promise<{ pushed: number; pulled: number; applied: number }>;
-}
-
-export interface SyncStatus {
-  loggedIn: boolean;
-  syncEnabled: boolean;
-  needsReauth?: boolean;
-  email?: string;
-  lastPushedAt?: string;
-  lastPulledAt?: string;
-  lastSuccessfulSyncAt?: string;
-  lastSyncError?: string;
-  checkError?: string;
-  pendingPushCount: number;
-  health: SyncHealth;
-}
+import type {
+  KeyChangeResult,
+  LoginAccount,
+  LoginResult,
+  SyncEngine,
+  SyncStatus,
+} from "./engine-types.js";
+import { syncHealth } from "./health.js";
+import { EPOCH, isSameVersion, pullStart } from "./reconcile.js";
+import { changeKey, resetKey } from "./replace-key.js";
+import type { SessionTokens } from "./session.js";
+import { applyPulledRows, pendingPushCount, pushPendingLessons } from "./transfer.js";
 
 type SyncStatusFacts = Omit<SyncStatus, "health">;
 
-const QUEUE_WAIT_LIMIT_MS = 30_000;
 let syncQueue: Promise<unknown> = Promise.resolve();
 
 // Refreshing rotates the refresh token, so two overlapping operations in one process would
 // each spend it and the second would be logged out; they also write sync.json.
 function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
-  const previous = syncQueue;
-  const waitLimit = new Promise<void>((resolve) =>
-    setTimeout(resolve, QUEUE_WAIT_LIMIT_MS).unref(),
-  );
-  const next = Promise.race([previous.catch(() => undefined), waitLimit]).then(work);
+  const next = syncQueue.catch(() => undefined).then(work);
   syncQueue = next.catch(() => undefined);
   return next;
 }
@@ -132,17 +79,55 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
     };
   }
 
-  async function completeLogin(params: {
-    supabaseUrl: string;
-    supabaseAnonKey: string;
-    email: string;
-    userId: string;
-    session: SessionTokens;
-    passphrase: string;
-  }): Promise<LoginResult> {
+  async function pullChanges(
+    config: SyncConfig,
+    activeBackend: SyncBackend,
+    session: SessionTokens,
+    key: Buffer,
+  ): Promise<{ pulled: number; applied: number; skipped: number }> {
+    const hasVersion = (lessonId: string, updatedAt: string) =>
+      isSameVersion(store.get(lessonId)?.updatedAt, updatedAt);
+    const rows = await activeBackend.fetchLessonsSince(
+      config.userId,
+      session,
+      pullStart(config.lastPulledAt),
+      hasVersion,
+    );
+    if (rows.length === 0) {
+      markSyncSuccess();
+      return { pulled: 0, applied: 0, skipped: 0 };
+    }
+    const pulled = rows.filter((row) => !hasVersion(row.lessonId, row.updatedAt)).length;
+    const { applied, skipped, newest, remoteSnapshots } = applyPulledRows(store, config, rows, key);
+    markSyncSuccess({ lastPulledAt: newest, remoteSnapshots });
+    return { pulled, applied, skipped };
+  }
+
+  // Uploads replace the server's copy, so newer remote versions must be pulled first.
+  async function pullThenPush(
+    config: SyncConfig,
+    activeBackend: SyncBackend,
+    session: SessionTokens,
+    key: Buffer,
+  ): Promise<{ pushed: number; pulled: number; applied: number }> {
+    const { pulled, applied } = await pullChanges(config, activeBackend, session, key);
+    const { pushed, progress } = await pushPendingLessons(
+      store,
+      requireSyncConfig(),
+      activeBackend,
+      session,
+      key,
+    );
+    markSyncSuccess(progress);
+    return { pushed, pulled, applied };
+  }
+
+  async function completeLogin(
+    params: LoginAccount & { passphrase: string },
+  ): Promise<LoginResult> {
     const activeBackend = backendFor(params.supabaseUrl, params.supabaseAnonKey);
     const entitled = await isEntitled(activeBackend, params.session);
-    const { key, salt } = await establishKey({
+    const accountKey = await establishKey({
       activeBackend,
       userId: params.userId,
       sessionTokens: params.session,
@@ -150,8 +135,32 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
       entitled,
       previousConfig: readSyncConfig(),
     });
+    return finishLogin(params, entitled, accountKey);
+  }
 
+  async function resumeLogin(params: LoginAccount): Promise<LoginResult | undefined> {
+    const activeBackend = backendFor(params.supabaseUrl, params.supabaseAnonKey);
+    const entitled = await isEntitled(activeBackend, params.session);
+    const savedConfig = readSyncConfig();
+    const saved = await findSavedKey({
+      activeBackend,
+      userId: params.userId,
+      sessionTokens: params.session,
+      entitled,
+      savedConfig,
+    });
+    return saved && finishLogin(params, entitled, saved, savedConfig);
+  }
+
+  async function finishLogin(
+    params: LoginAccount,
+    entitled: boolean,
+    { key, salt, keyId }: AccountKey,
+    syncProgress?: SyncConfig,
+  ): Promise<LoginResult> {
+    const activeBackend = backendFor(params.supabaseUrl, params.supabaseAnonKey);
     writeSyncConfig({
+      ...syncProgress,
       supabaseUrl: params.supabaseUrl,
       supabaseAnonKey: params.supabaseAnonKey,
       email: params.email,
@@ -160,18 +169,15 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
       refreshToken: params.session.refreshToken,
       salt,
       keyBase64: key.toString("base64"),
+      keyId,
       entitled,
       lastSyncError: undefined,
     });
     if (entitled) {
       try {
-        const config = readSyncConfig();
-        if (config) {
-          const { progress } = await withTimeout(
-            oneAtATime(() => pushPendingLessons(store, config, activeBackend, params.session, key)),
-          );
-          patchSyncConfig(progress);
-        }
+        await oneAtATime(() =>
+          pullThenPush(requireSyncConfig(), activeBackend, params.session, key),
+        );
       } catch (error) {
         console.error(
           `fixmind: initial sync push after login failed (run \`npx fixmind sync push\` manually): ${error instanceof Error ? error.message : String(error)}`,
@@ -179,6 +185,23 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
       }
     }
     return { email: params.email, entitled, session: params.session };
+  }
+
+  async function replaceKey(
+    params: LoginAccount & { passphrase: string },
+    mode: "change" | "reset",
+  ): Promise<KeyChangeResult> {
+    const activeBackend = backendFor(params.supabaseUrl, params.supabaseAnonKey);
+    requireEntitlement(await isEntitled(activeBackend, params.session));
+    const savedConfig = readSyncConfig();
+    const request = { ...params, activeBackend };
+    const { accountKey, ...result } = await oneAtATime(() =>
+      mode === "change"
+        ? changeKey(request, savedConfig)
+        : resetKey(request, store.updatedSince(EPOCH)),
+    );
+    await finishLogin(params, true, accountKey, mode === "change" ? savedConfig : undefined);
+    return result;
   }
 
   async function statusFacts(): Promise<SyncStatusFacts> {
@@ -242,8 +265,9 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
       const entitled = await isEntitled(activeBackend, session);
       rememberEntitlement(config, entitled);
       requireEntitlement(entitled);
-      await ensureUserRecord(config, activeBackend, session, key);
-      return await work(config, activeBackend, session, key);
+      const keyId = await ensureUserRecord(config, activeBackend, session, key);
+      if (config.keyId !== keyId) patchSyncConfig({ keyId });
+      return await work({ ...config, keyId }, activeBackend, session, key);
     } catch (error) {
       markSyncError(error);
       throw error;
@@ -284,6 +308,26 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
       return completeLogin(params);
     },
 
+    async resumeGithubLogin(params) {
+      return resumeLogin(params);
+    },
+
+    async signInWithPassword({ supabaseUrl, supabaseAnonKey, email, password }) {
+      const { userId, ...session } = await backendFor(supabaseUrl, supabaseAnonKey).signIn(
+        email,
+        password,
+      );
+      return { email, userId, session };
+    },
+
+    async changePassphrase(params) {
+      return replaceKey(params, "change");
+    },
+
+    async resetSync(params) {
+      return replaceKey(params, "reset");
+    },
+
     async logout() {
       const config = readSyncConfig();
       let revoked = false;
@@ -303,44 +347,16 @@ export function createSyncEngine(store: SyncedLessonStore, backend?: SyncBackend
     },
 
     async push() {
-      return withReadyAccount(async (config, activeBackend, session, key) => {
-        const { pushed, progress } = await pushPendingLessons(
-          store,
-          config,
-          activeBackend,
-          session,
-          key,
-        );
-        markSyncSuccess(progress);
-        return { pushed };
-      });
+      const { pushed } = await withReadyAccount(pullThenPush);
+      return { pushed };
     },
 
     async pull() {
-      return withReadyAccount(async (config, activeBackend, session, key) => {
-        const rows = await activeBackend.fetchLessonsSince(
-          config.userId,
-          session,
-          pullStart(config.lastPulledAt),
-        );
-        if (rows.length === 0) {
-          markSyncSuccess();
-          return { pulled: 0, applied: 0, skipped: 0 };
-        }
-        const { applied, skipped, newest, remoteSnapshots } = applyPulledRows(
-          store,
-          config,
-          rows,
-          key,
-        );
-        markSyncSuccess({ lastPulledAt: newest, remoteSnapshots });
-        return { pulled: rows.length, applied, skipped };
-      });
+      return withReadyAccount(pullChanges);
     },
 
     async run() {
-      const { pushed } = await this.push();
-      const { pulled, applied } = await this.pull();
+      const { pushed, pulled, applied } = await withReadyAccount(pullThenPush);
       return { pushed, pulled, applied };
     },
   };

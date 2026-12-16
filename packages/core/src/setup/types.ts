@@ -1,16 +1,17 @@
-export const CLIENT_NAMES = {
-  claude: "Claude",
-  codex: "Codex",
-  cursor: "Cursor",
-  opencode: "OpenCode",
-  vscode: "VS Code",
-  copilot: "Copilot CLI",
-  pi: "Pi",
-} as const;
+import { profiles } from "./profiles/index.js";
 
-export type SupportedClient = keyof typeof CLIENT_NAMES;
+export type SupportedClient = keyof typeof profiles;
 
-export const SUPPORTED_CLIENTS = Object.keys(CLIENT_NAMES) as SupportedClient[];
+export const SUPPORTED_CLIENTS = Object.keys(profiles) as SupportedClient[];
+
+export const DETECTION_ORDER: SupportedClient[] = [
+  "codex",
+  ...SUPPORTED_CLIENTS.filter((client) => client !== "codex"),
+];
+
+export const CLIENT_NAMES = Object.fromEntries(
+  SUPPORTED_CLIENTS.map((id) => [id, profiles[id].name]),
+) as Record<SupportedClient, string>;
 
 export type JsonFileClient = "opencode" | "vscode" | "copilot" | "pi";
 

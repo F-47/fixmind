@@ -1,3 +1,4 @@
+import { weekStartOf } from "./format";
 import { normalizeText } from "./practice-text";
 import type { DashboardLesson, Understanding } from "./types";
 
@@ -16,6 +17,7 @@ export interface LessonFilterState {
   pattern: string;
   file: string;
   date: DateFilter;
+  week: string;
 }
 
 export const DEFAULT_LESSON_FILTERS: LessonFilterState = {
@@ -28,12 +30,66 @@ export const DEFAULT_LESSON_FILTERS: LessonFilterState = {
   pattern: "",
   file: "",
   date: "all",
+  week: "",
 };
 
-export function hasActiveAdvancedFilters(state: LessonFilterState): boolean {
-  return (Object.keys(DEFAULT_LESSON_FILTERS) as Array<keyof LessonFilterState>).some(
-    (key) => key !== "query" && state[key] !== DEFAULT_LESSON_FILTERS[key],
-  );
+export const LEARNING_STATE_OPTIONS: Array<[LearningStateFilter, string]> = [
+  ["all", "All states"],
+  ["learning", "Not learned"],
+  ["understood", "Learned"],
+];
+export const UNDERSTANDING_OPTIONS: Array<[UnderstandingFilter, string]> = [
+  ["all", "Any level"],
+  ["understood", "Understood"],
+  ["partial", "Partial"],
+  ["copied_blindly", "Copied blindly"],
+  ["unknown", "Unknown"],
+];
+export const DATE_OPTIONS: Array<[DateFilter, string]> = [
+  ["all", "Any time"],
+  ["7d", "Last 7 days"],
+  ["30d", "Last 30 days"],
+  ["90d", "Last 90 days"],
+  ["older", "Older than 90 days"],
+];
+export const STATUS_OPTIONS: Array<[LessonStatusFilter, string]> = [
+  ["all", "All lessons"],
+  ["active", "Active"],
+  ["superseded", "Superseded"],
+];
+
+const FILTER_KEYS = Object.keys(DEFAULT_LESSON_FILTERS) as Array<keyof LessonFilterState>;
+const paramName = (key: keyof LessonFilterState) => (key === "client" ? "model" : key);
+
+const oneOf = <T extends string>(options: Array<[T, string]>, value: string | null): T =>
+  options.find(([option]) => option === value)?.[0] ?? options[0][0];
+
+export function filtersFromParams(params: URLSearchParams): LessonFilterState {
+  const week = params.get("week") ?? "";
+  return {
+    query: params.get("query") ?? "",
+    learningState: oneOf(LEARNING_STATE_OPTIONS, params.get("learningState")),
+    understanding: oneOf(UNDERSTANDING_OPTIONS, params.get("understanding")),
+    status: oneOf(STATUS_OPTIONS, params.get("status")),
+    client: params.get("model") ?? DEFAULT_LESSON_FILTERS.client,
+    concept: params.get("concept") ?? "",
+    pattern: params.get("pattern") ?? "",
+    file: params.get("file") ?? "",
+    date: oneOf(DATE_OPTIONS, params.get("date")),
+    week: Number.isNaN(Date.parse(`${week}T00:00:00Z`)) ? "" : week,
+  };
+}
+
+export function filtersToParams(filters: LessonFilterState): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of FILTER_KEYS) {
+    if (filters[key] !== DEFAULT_LESSON_FILTERS[key]) params.set(paramName(key), filters[key]);
+  }
+  return params;
+}
+
+export function hasActiveFilters(filters: LessonFilterState): boolean {
+  return FILTER_KEYS.some((key) => filters[key] !== DEFAULT_LESSON_FILTERS[key]);
 }
 
 export function filterLessons(
@@ -50,6 +106,7 @@ export function filterLessons(
       matchesUnderstanding(lesson, filters.understanding) &&
       matchesExactTool(lesson, filters.client) &&
       matchesDate(lesson.createdAt, filters.date, now) &&
+      (!filters.week || weekStartOf(lesson.createdAt) === filters.week) &&
       matchesText(lesson, query, queryTerms) &&
       matchesFieldText(lesson.concepts, filters.concept) &&
       matchesFieldText(lesson.filesChanged, filters.file) &&

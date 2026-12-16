@@ -1,6 +1,5 @@
 export interface DiffLine {
   text: string;
-  /** Character ranges within `text` that differ from the other side. */
   changedRanges: [number, number][];
 }
 
@@ -78,14 +77,6 @@ function tokenDiffRanges(
   return { aRanges: mergeRanges(aRanges), bRanges: mergeRanges(bRanges) };
 }
 
-/**
- * Lines for one side of a two-way diff. `kind: "bad"` keeps lines that are
- * either shared or only on the "before" side; `kind: "good"` keeps lines
- * that are either shared or only on the "after" side. Lines that differ are
- * paired with their counterpart on the other side (when the hunk sizes
- * match) and word-diffed, so only the changed words carry `changedRanges`
- * instead of the whole line.
- */
 export function diffLines(before: string, after: string, kind: "bad" | "good"): DiffLine[] {
   const ops = diffOps(before.split("\n"), after.split("\n"));
   const result: DiffLine[] = [];

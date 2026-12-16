@@ -2,13 +2,19 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { HomePage } from "@/components/home/HomePage";
 import { DashboardNavbar } from "@/components/shared/DashboardNavbar";
-import { MarginArt } from "@/components/shared/MarginArt";
+import { PageLoading } from "@/components/shared/PageLoading";
 import { DashboardDataProvider, useDashboardData } from "@/hooks/useDashboardData";
 
 const LessonRoutePage = lazy(() =>
   import("@/components/lesson/LessonRoutePage").then((module) => ({
     default: module.LessonRoutePage,
   })),
+);
+const StatsPage = lazy(() =>
+  import("@/components/stats/StatsPage").then((module) => ({ default: module.StatsPage })),
+);
+const SettingsPage = lazy(() =>
+  import("@/components/settings/SettingsPage").then((module) => ({ default: module.SettingsPage })),
 );
 const PracticePage = lazy(() =>
   import("@/components/practice/PracticePage").then((module) => ({
@@ -17,12 +23,13 @@ const PracticePage = lazy(() =>
 );
 
 function ScrollToTop() {
-  const location = useLocation();
+  const { pathname, search } = useLocation();
+  const reviewing = new URLSearchParams(search).get("review");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: every dashboard navigation should reset scroll position
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [location.pathname, location.search]);
+  }, [pathname, reviewing]);
 
   return null;
 }
@@ -43,9 +50,11 @@ function AppRoutes() {
   return (
     <>
       <ScrollToTop />
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<PageLoading message="Loading..." />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/stats" element={<StatsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/practice" element={<PracticePage />} />
           <Route path="/lessons/:lessonId" element={<LessonRoutePage />} />
           <Route path="*" element={<Navigate replace to="/" />} />
@@ -53,7 +62,10 @@ function AppRoutes() {
       </Suspense>
 
       {saved && (
-        <div className="fixed right-6 bottom-6 rounded-xl border border-positive/30 bg-surface px-4 py-3 font-mono text-[12px] uppercase tracking-[.1em] text-positive shadow-lg animate-fade-up">
+        <div
+          role="status"
+          className="fixed right-6 bottom-6 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-positive animate-fade-up"
+        >
           Review saved
         </div>
       )}
@@ -61,25 +73,13 @@ function AppRoutes() {
   );
 }
 
-function RouteFallback() {
-  return (
-    <main className="grid min-h-[60vh] place-items-center px-4 py-10 text-lg text-muted sm:px-6 lg:px-8">
-      Loading...
-    </main>
-  );
-}
-
 export default function App() {
   return (
-    <>
-      <MarginArt side="left" />
-      <MarginArt side="right" />
-      <BrowserRouter>
-        <DashboardDataProvider>
-          <DashboardNavbar />
-          <AppRoutes />
-        </DashboardDataProvider>
-      </BrowserRouter>
-    </>
+    <BrowserRouter>
+      <DashboardDataProvider>
+        <DashboardNavbar />
+        <AppRoutes />
+      </DashboardDataProvider>
+    </BrowserRouter>
   );
 }

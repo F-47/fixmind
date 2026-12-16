@@ -2,7 +2,6 @@ import { scoreDistractorCandidates } from "./practice-distractors";
 import { normalizeText, overlapCount, significantWords } from "./practice-text";
 import type { DashboardData, DashboardLesson, PracticeMode, ReviewQuestion } from "./types";
 
-const MIN_DISTRACTOR_SCORE = 35;
 const MAX_OPTIONS = 4;
 
 export interface PracticeCard {
@@ -15,6 +14,13 @@ export interface PracticeCard {
 
 export function getPracticeLessons(data: DashboardData): DashboardLesson[] {
   return [...data.due].sort(byDueDate);
+}
+
+export function multipleChoiceLessons(
+  candidates: DashboardLesson[],
+  lessons: DashboardLesson[],
+): DashboardLesson[] {
+  return candidates.filter((lesson) => buildPracticeCard(lesson, lessons, "mcq").mode === "mcq");
 }
 
 export function buildPracticeCard(
@@ -52,15 +58,10 @@ export function buildMultipleChoiceOptions(
 ): { options: string[] } {
   if (!normalizeText(correctAnswer)) return { options: [] };
 
-  const scoredCandidates = scoreDistractorCandidates(correctAnswer, lesson, lessons);
-  const adaptiveFloor = getAdaptiveDistractorFloor(lessons.length);
-  const bestScore = scoredCandidates[0]?.score ?? 0;
-  const distractors = scoredCandidates
-    .filter(
-      (candidate) =>
-        candidate.score >= adaptiveFloor && (bestScore === 0 || candidate.score >= bestScore * 0.7),
-    )
-    .slice(0, MAX_OPTIONS - 1);
+  const distractors = scoreDistractorCandidates(correctAnswer, lesson, lessons).slice(
+    0,
+    MAX_OPTIONS - 1,
+  );
   if (distractors.length < 2) return { options: [] };
 
   return {
@@ -99,12 +100,6 @@ function buildPracticePrompt(
   const focus = lesson.mistakePattern?.trim() || lesson.displayPattern || "this lesson";
   if (mode === "mcq") return "Which answer best matches the fix?";
   return `What caused the bug in ${focus}?`;
-}
-
-function getAdaptiveDistractorFloor(lessonCount: number): number {
-  if (lessonCount < 20) return 25;
-  if (lessonCount < 50) return 30;
-  return MIN_DISTRACTOR_SCORE;
 }
 
 function stableShuffle<T>(items: T[], seed: string): T[] {

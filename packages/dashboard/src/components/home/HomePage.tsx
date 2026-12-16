@@ -1,40 +1,25 @@
-import { FilterX } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { ActiveFilters } from "@/components/home/ActiveFilters";
 import { AdvancedFilters } from "@/components/home/AdvancedFilters";
 import { Filters } from "@/components/home/Filters";
-import { Hero } from "@/components/home/Hero";
 import { LessonList } from "@/components/home/LessonList";
 import { ReviewInbox } from "@/components/home/ReviewInbox";
-import { Sidebar } from "@/components/home/Sidebar";
-import { SyncStatusCard } from "@/components/home/SyncStatusCard";
-import { cn } from "@/components/shared/cn";
-import { ProgressChart } from "@/components/shared/ProgressChart";
+import { pageMain, pageTitle } from "@/components/shared/layoutStyles";
+import { PageLoading } from "@/components/shared/PageLoading";
 import { useDashboardData } from "@/hooks/useDashboardData";
-import { formatToolName, formatWeek, weekStartOf } from "@/lib/format";
-import {
-  DEFAULT_LESSON_FILTERS,
-  filterLessons,
-  hasActiveAdvancedFilters,
-  type LessonFilterState,
-} from "@/lib/lesson-filters";
+import { useLessonFilters } from "@/hooks/useLessonFilters";
+import { formatToolName } from "@/lib/format";
+import { filterLessons, hasActiveFilters } from "@/lib/lesson-filters";
+import type { DashboardLesson } from "@/lib/types";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 12;
 
 export function HomePage() {
   const navigate = useNavigate();
-  const {
-    data,
-    error,
-    refreshing,
-    syncMeta,
-    loadDashboardData,
-    refreshDashboard,
-    removeLesson,
-    resetAll,
-  } = useDashboardData();
-  const [filters, setFilters] = useState<LessonFilterState>(DEFAULT_LESSON_FILTERS);
-  const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
+  const { data, error, syncMeta, loadDashboardData, removeLesson } = useDashboardData();
+  const { filters, updateFilters } = useLessonFilters();
   const [page, setPage] = useState(1);
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
 
@@ -45,15 +30,12 @@ export function HomePage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing any filter invalidates the current page
   useEffect(() => {
     setPage(1);
-  }, [filters, selectedWeek]);
+  }, [filters]);
 
   const lessonCorpus = data?.lessons ?? [];
   const filteredLessons = useMemo(
-    () =>
-      filterLessons(lessonCorpus, filters).filter(
-        (item) => selectedWeek === null || weekStartOf(item.createdAt) === selectedWeek,
-      ),
-    [lessonCorpus, filters, selectedWeek],
+    () => filterLessons(lessonCorpus, filters),
+    [lessonCorpus, filters],
   );
   const modelFilters = [
     ["all", "All models"],
@@ -88,11 +70,7 @@ export function HomePage() {
   );
 
   if (!data) {
-    return (
-      <main className="grid min-h-screen place-items-center text-lg text-muted">
-        {error || "Loading your lessons..."}
-      </main>
-    );
+    return <PageLoading message={error || "Loading your lessons..."} />;
   }
 
   const hasLessons = data.summary.total > 0;
@@ -100,128 +78,77 @@ export function HomePage() {
   const totalPages = Math.max(1, Math.ceil(filteredLessons.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageLessons = filteredLessons.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const hasAdvancedFilters = hasActiveAdvancedFilters(filters);
-  const hasAnyFilters = Boolean(filters.query || hasAdvancedFilters || selectedWeek);
-  const resetAllFilters = () => {
-    setFilters(DEFAULT_LESSON_FILTERS);
-    setSelectedWeek(null);
-    setAdvancedFiltersOpen(false);
-  };
+  const isFiltered = hasActiveFilters(filters);
 
+  const openLesson = (lesson: DashboardLesson, review: boolean) =>
+    navigate(`/lessons/${encodeURIComponent(lesson.id)}${review ? "?review=1" : ""}`);
+  const syncNeedsAttention =
+    syncMeta?.health.state === "needs_reauth" || Boolean(syncMeta?.health.reason);
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 overflow-x-clip px-4 py-8 sm:px-6 lg:gap-10 lg:px-8">
-      <Hero totalLessons={data.summary.total} />
+    <main className={pageMain}>
+      <h1 className={pageTitle}>
+        Your lessons{" "}
+        <span className="font-normal text-muted tabular-nums">{data.summary.total}</span>
+      </h1>
 
-      <SyncStatusCard syncMeta={syncMeta} refreshing={refreshing} onRefresh={refreshDashboard} />
-
-      {hasDueLessons && (
-        <ReviewInbox
-          lessons={data.due}
-          onOpen={(lesson, review) =>
-            navigate(`/lessons/${encodeURIComponent(lesson.id)}${review ? "?review=1" : ""}`)
-          }
-        />
-      )}
-
-      <section className="space-y-4 border-b border-line pb-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <div className="space-y-2">
-            <h2 className="text-2xl font-semibold tracking-tight">Your progress</h2>
-            <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-              Lessons per week by understanding
-            </div>
-          </div>
-          {selectedWeek && (
-            <button
-              type="button"
-              className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] uppercase tracking-[.2em] text-accent hover:underline"
-              onClick={() => setSelectedWeek(null)}
-            >
-              Week of {formatWeek(selectedWeek)} &mdash; reset
-            </button>
-          )}
-        </div>
-        <ProgressChart
-          data={data.progress}
-          selectedWeek={selectedWeek}
-          onSelectWeek={(weekStart) =>
-            setSelectedWeek((prev) => (prev === weekStart ? null : weekStart))
-          }
-        />
-      </section>
-
-      <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-10 max-[900px]:grid-cols-1 max-[900px]:gap-10">
-        <div className="min-w-0">
-          <div className="mb-5 space-y-4 rounded-3xl">
-            <div className="space-y-3">
-              <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  Your lessons{" "}
-                  <span className="text-lg text-muted">({filteredLessons.length})</span>
-                </h2>
-                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
-                  {hasAnyFilters && (
-                    <button
-                      type="button"
-                      className={cn(
-                        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[.18em] transition-colors",
-                        "border-line bg-surface-2 text-muted hover:border-accent/40 hover:text-ink",
-                      )}
-                      onClick={resetAllFilters}
-                    >
-                      <FilterX size={12} />
-                      Clear filters
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {hasLessons && (
-              <Filters
-                query={filters.query}
-                onQuery={(value) => setFilters((prev) => ({ ...prev, query: value }))}
-              />
-            )}
-
-            {hasLessons && (
-              <div className="mt-4">
-                <AdvancedFilters
-                  state={filters}
-                  setState={setFilters}
-                  options={{
-                    models: modelFilters,
-                    concepts: conceptOptions,
-                    patterns: patternOptions,
-                    files: fileOptions,
-                  }}
-                  open={advancedFiltersOpen}
-                  onToggleOpen={setAdvancedFiltersOpen}
-                />
-              </div>
-            )}
-          </div>
-
-          {error && (
-            <p className="mb-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">
-              {error}
-            </p>
-          )}
-
-          <LessonList
-            pageLessons={pageLessons}
-            query={filters.query}
-            page={currentPage}
-            totalPages={totalPages}
-            onPageChange={setPage}
-            onOpen={(lesson, review) =>
-              navigate(`/lessons/${encodeURIComponent(lesson.id)}${review ? "?review=1" : ""}`)
-            }
-            onDelete={removeLesson}
+      {hasLessons && (
+        <div className="mt-4 space-y-3">
+          <Filters query={filters.query} onQuery={(value) => updateFilters({ query: value })} />
+          <AdvancedFilters
+            state={filters}
+            onChange={updateFilters}
+            options={{
+              models: modelFilters,
+              concepts: conceptOptions,
+              patterns: patternOptions,
+              files: fileOptions,
+            }}
+            open={advancedFiltersOpen}
+            onToggleOpen={setAdvancedFiltersOpen}
           />
         </div>
+      )}
 
-        <Sidebar data={data} resetAll={resetAll} />
+      {syncNeedsAttention && (
+        <p className="mt-6 flex flex-wrap items-center gap-2 text-sm text-warn">
+          <TriangleAlert className="size-4" />
+          Sync needs your attention.{" "}
+          <Link to="/settings" className="underline underline-offset-2">
+            Open settings
+          </Link>
+        </p>
+      )}
+
+      {hasDueLessons && !isFiltered && (
+        <div className="mt-6">
+          <ReviewInbox lessons={data.due} onOpen={openLesson} />
+        </div>
+      )}
+
+      <ActiveFilters
+        filters={filters}
+        shown={filteredLessons.length}
+        total={data.summary.total}
+        onChange={updateFilters}
+      />
+
+      {error && (
+        <p role="alert" className="mt-6 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-6">
+        <LessonList
+          pageLessons={pageLessons}
+          query={filters.query}
+          hasLessons={hasLessons}
+          page={currentPage}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onOpen={openLesson}
+          onDelete={removeLesson}
+        />
       </div>
     </main>
   );

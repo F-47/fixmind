@@ -107,6 +107,14 @@ fixmind dashboard --no-open
 
 Opens the visual dashboard on `127.0.0.1` only. `--port <n>` picks the port (default `4317`); `--no-open` skips auto-opening the browser.
 
+| Page     | What it is for                                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home     | Find a lesson by search or filters. Active filters show as removable tags and stay in the URL, so they survive opening a lesson and going back. |
+| Lesson   | Read one lesson as an article, with an "On this page" list for jumping between sections.                                                        |
+| Practice | Answer questions from lessons that are due: mixed, multiple choice, or free response.                                                           |
+| Stats    | See lessons per week, the patterns to work on, and the topics you keep running into.                                                            |
+| Settings | Set up or check sync, export your lessons, or delete all data.                                                                                  |
+
 Each run creates a new access key and prints a link that contains it (`http://127.0.0.1:4317/#token=…`). Open the dashboard from that link: its data API answers only requests that carry the key, so other programs on your machine can't read your lessons through it. A browser tab opened without the key shows an "Unauthorized" error, and restarting the dashboard invalidates links from earlier runs. With `--no-open`, copy the printed link into your browser.
 
 ## Browsing lessons
@@ -250,7 +258,7 @@ fixmind login
 fixmind login --password-login --email you@example.com --password ... --passphrase ...
 ```
 
-By default this opens your browser to sign in. Pass `--password-login` to use email/password instead. Either way it stores a session locally at `~/.fixmind/sync.json` and asks for an encryption passphrase. Fixmind encrypts lesson content on your machine before it ever leaves the device, so use the **same passphrase on every machine**. It cannot be recovered or changed without losing access to already-synced data.
+By default this opens your browser to sign in. Pass `--password-login` to use email/password instead. Either way it stores a session locally at `~/.fixmind/sync.json` and asks for an encryption passphrase. Fixmind encrypts lesson content on your machine before it ever leaves the device, so use the **same passphrase on every machine**. When you sign in again on a machine that still has your saved key, such as after the session expires, Fixmind reuses the key and does not ask for the passphrase. `fixmind logout` removes the saved key. Fixmind cannot recover a forgotten passphrase, but you can [change it](#fixmind-sync-change-passphrase) from a device that still syncs.
 
 `fixmind login` succeeds and saves your session even without an active Pro/Team plan - it just tells you sync isn't active yet. That way subscribing later only requires `fixmind sync push`, not a second sign-in.
 
@@ -264,7 +272,7 @@ By default this opens your browser to sign in. Pass `--password-login` to use em
 
 ### `fixmind sync push`
 
-Encrypts and uploads every lesson changed since the last push.
+Encrypts and uploads every lesson changed since the last push. It pulls first, so an older copy on this device does not overwrite a newer edit from another one.
 
 ### `fixmind sync pull`
 
@@ -275,13 +283,25 @@ Downloads and decrypts lessons changed on other machines since the last pull, th
 If you're logged in (`fixmind login` has been run), two things happen without needing the explicit commands above:
 
 - Saving a lesson - via `fixmind save`, `fixmind save-from-summary`, or the AI agent's `save_lesson` MCP tool call - automatically pushes it.
-- Opening `fixmind dashboard` automatically pulls first, so it shows lessons synced from other machines.
+- Opening `fixmind dashboard` automatically pulls lessons synced from other machines. The dashboard opens right away and the pull runs in the background.
 
 Both are best-effort: a failed auto-push or auto-pull (offline, timeout) logs a one-line warning but never blocks the save or the dashboard from loading. If you're not logged in, neither does anything.
 
 ### `fixmind sync status`
 
 Prints whether you're logged in, and the last push/pull times.
+
+### `fixmind sync change-passphrase`
+
+Sets a new sync passphrase without needing the old one. Run it on a device that still syncs. It asks you to sign in again, encrypts every synced lesson with the new passphrase, and switches over only when all of them are uploaded. If it stops halfway, the old passphrase keeps working.
+
+Your other devices are signed out. Run `fixmind login` on each and enter the new passphrase. Lessons already saved on those devices stay there.
+
+### `fixmind sync reset`
+
+For when you forgot the passphrase and no device still syncs. It replaces everything on the sync server with the lessons on this device, under a new passphrase. Lessons that exist only on the server are lost. Your other devices upload their own lessons when you log in on them, so a lesson you deleted earlier can come back if one of them still has it.
+
+It asks for confirmation first. Both commands accept the same sign-in flags as `fixmind login`; outside an interactive terminal, pass `--passphrase`, and `--yes` for `reset`.
 
 ### `fixmind logout`
 
@@ -304,4 +324,4 @@ fixmind export --id 8d7571ed --format md
 | `--output <file>`           | stdout      | Write to a file instead of printing.                                                                                                                                                                    |
 | `--id <id>`                 | all lessons | Export a single lesson instead of the whole library.                                                                                                                                                    |
 
-You can also export from the dashboard (`fixmind dashboard` -> Backup & export) if you want a point-and-click download.
+You can also export from the dashboard (`fixmind dashboard` -> Settings -> Backup and export) if you want a point-and-click download.

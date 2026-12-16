@@ -19,13 +19,15 @@ import {
 } from "../cli-utils.js";
 import { readConfig, setCaptureMode } from "../config.js";
 import { createLessons, pushOnFlush } from "../lessons/index.js";
-import { configureSessionStartHook } from "../session-injection.js";
+
 import {
   configureClients,
   configureInstructions,
   configurePermissions,
+  DETECTION_ORDER,
   detectClients,
   genericMcpConfiguration,
+  profiles,
   type SetupScope,
 } from "../setup/index.js";
 import { installStarterLessons, starterLessonCount } from "../starter-lessons/index.js";
@@ -36,7 +38,7 @@ import { chooseCaptureMode, validateCaptureMode } from "./settings.js";
 export const setupCommand: CommandDefinition = {
   names: ["setup"],
   usage: [
-    "  fixmind setup [--client codex,claude,cursor,opencode,vscode,copilot,pi] [--scope user|project] [--capture-mode strict|balanced] [--dry-run] [--no-dashboard] [--starter-pack] [--session-start-hook]",
+    `  fixmind setup [--client ${DETECTION_ORDER.join(",")}] [--scope user|project] [--capture-mode strict|balanced] [--dry-run] [--no-dashboard] [--starter-pack] [--session-start-hook]`,
   ],
   kind: "standalone",
   run: ({ options }) => runSetup(options),
@@ -127,10 +129,15 @@ async function runSetup(options: Record<string, string | boolean>): Promise<void
     await installStarterPack(dryRun);
   }
 
-  if (clients.includes("claude")) {
-    if (options["session-start-hook"] || (interactive && (await askSessionStartHook()))) {
-      const hookResult = configureSessionStartHook({ scope, projectDirectory, dryRun });
-      console.log(`Session-start hook: ${hookResult.status} - ${hookResult.filePath}`);
+  for (const client of new Set(clients)) {
+    const hook = profiles[client].hook;
+    if (!hook?.setupPrompt) continue;
+    if (
+      options["session-start-hook"] ||
+      (interactive && (await askSessionStartHook(hook.setupPrompt)))
+    ) {
+      const hookResult = hook.configure({ scope, projectDirectory, dryRun });
+      console.log(`${hook.label}: ${hookResult.status} - ${hookResult.filePath}`);
     }
   }
 
@@ -138,10 +145,10 @@ async function runSetup(options: Record<string, string | boolean>): Promise<void
   await handleSetupNextAction(options);
 }
 
-async function askSessionStartHook(): Promise<boolean> {
+async function askSessionStartHook(message: string): Promise<boolean> {
   return unwrap(
     await confirm({
-      message: "Inject relevant lessons when Claude Code sessions start?",
+      message,
       initialValue: false,
       ...common,
     }),

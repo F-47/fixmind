@@ -1,17 +1,29 @@
 import { createLessonStore, initializeDataDirectory } from "../storage/index.js";
 import { createSyncEngine } from "../sync/index.js";
 import type { CommandDefinition } from "./registry.js";
+import { changeSyncPassphrase, resetSync } from "./sync-key.js";
 
 export const syncCommand: CommandDefinition = {
   names: ["sync"],
-  usage: ["  fixmind sync push", "  fixmind sync pull", "  fixmind sync status"],
+  usage: [
+    "  fixmind sync push",
+    "  fixmind sync pull",
+    "  fixmind sync status",
+    "  fixmind sync change-passphrase",
+    "  fixmind sync reset [--yes | -y]",
+  ],
   kind: "standalone",
-  run: ({ positionals }) => runSync(positionals[0]),
+  run: ({ options, positionals }) => runSync(positionals[0], options),
 };
 
-async function runSync(sub: string | undefined): Promise<void> {
-  if (!sub || !["push", "pull", "status"].includes(sub)) {
-    throw new Error("Usage: fixmind sync <push|pull|status>");
+const SUBCOMMANDS = ["push", "pull", "status", "change-passphrase", "reset"];
+
+async function runSync(
+  sub: string | undefined,
+  options: Record<string, string | boolean>,
+): Promise<void> {
+  if (!sub || !SUBCOMMANDS.includes(sub)) {
+    throw new Error(`Usage: fixmind sync <${SUBCOMMANDS.join("|")}>`);
   }
 
   initializeDataDirectory();
@@ -33,6 +45,13 @@ async function runSync(sub: string | undefined): Promise<void> {
       await pullSync(engine);
       return;
     }
+
+    if (sub === "change-passphrase") {
+      await changeSyncPassphrase(engine, options);
+      return;
+    }
+
+    await resetSync(engine, store, options);
   } finally {
     store.close();
   }
@@ -69,7 +88,7 @@ async function pullSync(engine: ReturnType<typeof createSyncEngine>): Promise<vo
   console.log(`Pulled ${result.pulled} change(s), applied ${result.applied} update(s) locally.`);
   if (result.skipped > 0) {
     console.warn(
-      `Skipped ${result.skipped} synced lesson(s) that could not be read: they were saved by a newer Fixmind or with another passphrase. Update Fixmind on every device and pull again.`,
+      `Skipped ${result.skipped} synced change(s) that could not be verified or read. This can include older deletions without a protected timestamp. Update Fixmind on every device and check the affected lessons.`,
     );
   }
 }

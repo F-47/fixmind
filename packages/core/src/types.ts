@@ -82,7 +82,6 @@ export interface LessonInput {
   reviewQuestions: Array<{ question: string; expectedAnswer: string }>;
   understanding?: Understanding;
   nextReviewAt?: string;
-  sourceDiff?: string;
   tags?: Tag[];
   supersedesLessonId?: string;
   supersedeReason?: string;

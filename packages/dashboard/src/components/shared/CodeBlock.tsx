@@ -159,16 +159,16 @@ export function CodeBlock({ value, compareWith, kind, label, filesChanged = [] }
   );
 
   return (
-    <div className="overflow-hidden border border-line">
+    <div className="overflow-hidden rounded-lg border border-line bg-page">
       <div
         className={cn(
-          "border-b border-line px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[.2em]",
+          "border-b border-line px-4 py-2 text-[13px] font-medium",
           kind === "bad" ? "text-danger" : "text-positive",
         )}
       >
         {label}
       </div>
-      <pre className="m-0 h-full overflow-auto bg-surface py-2 font-mono text-xs leading-relaxed text-ink">
+      <pre className="m-0 overflow-auto py-3 font-mono text-[13px] leading-relaxed text-ink">
         {renderedLines.map((html, index) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: rendered code lines are immutable and may contain duplicate text

@@ -4,6 +4,47 @@ All notable changes to the `fixmind` package are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.34]
+
+### Added
+
+- `fixmind sync change-passphrase` sets a new sync passphrase from a device that still syncs, without the old one. It asks for a fresh sign-in, keeps the old passphrase working until every lesson is uploaded again, and signs out your other devices.
+- `fixmind sync reset` replaces the server's copy with this device's lessons under a new passphrase, for when no device can sync any more.
+
+### Changed
+
+- The dashboard has a new layout: Home is for finding lessons, and Stats and Settings have their own pages. Lessons are split into panels with an "On this page" list for jumping between sections.
+- Home shows the active filters as removable tags and keeps them in the URL, so they survive opening a lesson and going back.
+- Settings explains how to set up sync, and shows the login command when the session has expired.
+- Saving a lesson no longer stores the full Git diff of the project. Fixmind still reads it to fill in missing details. New lessons are much smaller, sync faster and no longer carry unrelated project code. Lessons saved earlier keep their diff.
+
+### Fixed
+
+- Sync no longer signs you out about an hour after it runs. A background timer renewed the sign-in token without saving the new one, so the next sync was rejected.
+- Signing in with GitHub again after a session expires no longer asks for the sync passphrase when the key saved on this device still matches the account.
+- Large lesson collections upload in small batches, so a first sync no longer fails with `statement timeout`. The first upload after login is no longer cut off after 10 seconds.
+- Sync checks the server for newer lessons before every upload, including at login. An older copy on one device no longer overwrites a newer edit from another.
+- Pulling no longer downloads lessons this device already has.
+- The sync server ignores an upload that is older than the version it already has.
+- Multiple-choice practice only shows multiple-choice questions, instead of quietly switching to free response.
+
+## [1.0.33]
+
+### Security
+
+- Sync skips older deletion markers that do not contain an encrypted deletion time. These deletions will not automatically reach other devices, so check affected lessons and delete them again if needed.
+- `save_lesson` no longer runs anything a repository supplies. It reads the diff without loading the repository's Git config or hooks, and on Windows it no longer runs a `git.exe` placed in the project folder.
+- `fixmind setup` no longer runs a program placed in the project folder under a client's name on Windows, and it refuses to write through a symbolic link that leaves the project. Links inside the project, such as `CLAUDE.md` to `AGENTS.md`, still work.
+- Desktop: the dashboard gets a new access key each time it starts, and the app stops sending the key once its server exits.
+
+### Changed
+
+- Uncommitted changes inside Git submodules are no longer listed in a lesson's changed files.
+
+### Fixed
+
+- A stray request to the GitHub sign-in callback no longer cancels the login.
+
 ## [1.0.32]
 
 ### Security

@@ -2,9 +2,10 @@ import { decrypt, encrypt } from "../crypto.js";
 import { hasLessonShape, type SyncedLessonStore, toSyncPayload } from "../storage/index.js";
 import type { Lesson } from "../types.js";
 import { isRecord } from "../utils.js";
-import type { PulledSyncRow, SessionTokens, SyncBackend, SyncRow } from "./backend.js";
+import type { PulledSyncRow, SyncBackend, SyncRow } from "./backend.js";
 import type { SyncConfig } from "./config.js";
-import { EPOCH, latest, remoteDeleteWins, remoteEditWins } from "./reconcile.js";
+import { EPOCH, isSameVersion, latest, remoteDeleteWins, remoteEditWins } from "./reconcile.js";
+import type { SessionTokens } from "./session.js";
 
 const AUTO_SYNC_TIMEOUT_MS = 10_000;
 
@@ -31,6 +32,13 @@ export function pendingPushCount(store: SyncedLessonStore, config: SyncConfig): 
   return pendingLessons(store, config).length + store.tombstones().length;
 }
 
+export function encryptLessons(lessons: Lesson[], key: Buffer): SyncRow[] {
+  return lessons.map((lesson) => {
+    const { ciphertext, iv } = encrypt(JSON.stringify(toSyncPayload(lesson)), key);
+    return { lessonId: lesson.id, ciphertext, iv, updatedAt: lesson.updatedAt, deleted: false };
+  });
+}
+
 export interface PushResult {
   pushed: number;
   progress: Pick<SyncConfig, "lastPushedAt" | "remoteSnapshots">;
@@ -49,10 +57,7 @@ export async function pushPendingLessons(
     return { pushed: 0, progress: {} };
   }
 
-  const lessonRows: SyncRow[] = lessons.map((lesson) => {
-    const { ciphertext, iv } = encrypt(JSON.stringify(toSyncPayload(lesson)), key);
-    return { lessonId: lesson.id, ciphertext, iv, updatedAt: lesson.updatedAt, deleted: false };
-  });
+  const lessonRows = encryptLessons(lessons, key);
   const tombstoneRows: SyncRow[] = tombstones.map((tombstone) => {
     const payload = JSON.stringify({
       id: tombstone.lessonId,
@@ -68,7 +73,12 @@ export async function pushPendingLessons(
       deleted: true,
     };
   });
-  await activeBackend.upsertLessons(config.userId, session, [...lessonRows, ...tombstoneRows]);
+  await activeBackend.upsertLessons(
+    config.userId,
+    session,
+    [...lessonRows, ...tombstoneRows],
+    config.keyId,
+  );
   store.clearTombstones(tombstones);
 
   const newest = lessons.reduce(
@@ -102,7 +112,7 @@ function decryptRow(row: SyncRow, key: Buffer): unknown {
 function verifiedDeletedAt(row: SyncRow, key: Buffer): string | undefined {
   const marker = decryptRow(row, key);
   if (!isRecord(marker) || marker.deleted !== true || marker.id !== row.lessonId) return undefined;
-  return typeof marker.deletedAt === "string" ? marker.deletedAt : row.updatedAt;
+  return typeof marker.deletedAt === "string" ? marker.deletedAt : undefined;
 }
 
 export function applyPulledRows(
@@ -119,16 +129,21 @@ export function applyPulledRows(
   for (const row of rows) {
     newest = latest(newest, row.syncedAt);
     if (row.deleted) {
+      const local = store.get(row.lessonId);
       const deletedAt = verifiedDeletedAt(row, key);
       if (!deletedAt) {
-        skipped += 1;
+        if (local) skipped += 1;
         continue;
       }
-      const local = store.get(row.lessonId);
       if (!remoteDeleteWins(local?.updatedAt, deletedAt)) continue;
       store.deleteFromRemote(row.lessonId);
       delete remoteSnapshots[row.lessonId];
       if (local) applied += 1;
+      continue;
+    }
+    const current = store.get(row.lessonId);
+    if (current && isSameVersion(current.updatedAt, row.updatedAt)) {
+      remoteSnapshots[current.id] = current.updatedAt;
       continue;
     }
     const lesson = decryptRow(row, key);

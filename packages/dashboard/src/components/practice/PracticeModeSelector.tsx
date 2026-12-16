@@ -3,46 +3,40 @@ import type { PracticeMode } from "@/lib/types";
 
 interface Props {
   mode: PracticeMode;
+  canUseMultipleChoice: boolean;
   onModeChange(mode: PracticeMode): void;
 }
 
-export function PracticeModeSelector({ mode, onModeChange }: Props) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-line bg-surface/50 p-3 shadow-[0_18px_50px_-40px_rgba(0,0,0,0.35)]">
-      <ModeButton active={mode === "free"} onClick={() => onModeChange("free")}>
-        Free response
-      </ModeButton>
-      <ModeButton active={mode === "mcq"} onClick={() => onModeChange("mcq")}>
-        MCQ
-      </ModeButton>
-      <ModeButton active={mode === "mixed"} onClick={() => onModeChange("mixed")}>
-        Mixed
-      </ModeButton>
-    </div>
-  );
-}
+const MODES: Array<{ value: PracticeMode; label: string }> = [
+  { value: "mixed", label: "Mixed" },
+  { value: "mcq", label: "Multiple choice" },
+  { value: "free", label: "Free response" },
+];
 
-function ModeButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick(): void;
-  children: string;
-}) {
+export function PracticeModeSelector({ mode, canUseMultipleChoice, onModeChange }: Props) {
+  const isUnavailable = (value: PracticeMode) => value === "mcq" && !canUseMultipleChoice;
+
   return (
-    <button
-      type="button"
-      className={cn(
-        "rounded-full border px-4 py-2 font-mono text-[12px] font-semibold uppercase tracking-[.18em] transition",
-        active
-          ? "border-accent/50 bg-accent text-page shadow-[0_10px_24px_-14px_rgba(0,0,0,0.6)]"
-          : "border-line bg-page text-ink hover:border-accent/40 hover:bg-surface hover:text-accent",
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
+    <fieldset className="flex rounded-lg border border-line bg-surface p-1">
+      <legend className="sr-only">Question type</legend>
+      {MODES.map(({ value, label }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={mode === value}
+          disabled={isUnavailable(value)}
+          title={
+            isUnavailable(value) ? "Needs at least 3 lessons with different answers" : undefined
+          }
+          className={cn(
+            "rounded-md px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+            mode === value ? "bg-line font-medium text-ink" : "text-muted hover:text-ink",
+          )}
+          onClick={() => onModeChange(value)}
+        >
+          {label}
+        </button>
+      ))}
+    </fieldset>
   );
 }

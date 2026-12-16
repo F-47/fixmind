@@ -34,7 +34,6 @@ const FULL_INPUT: LessonInput = {
   reviewQuestions: [{ question: "Why is the field undefined?", expectedAnswer: "Unread body." }],
   understanding: "partial",
   nextReviewAt: "2026-12-10T00:00:00.000Z",
-  sourceDiff: "- res.name\n+ (await res.json()).name",
   tags: [{ name: "fetch", url: "https://developer.mozilla.org/docs/Web/API/Response/json" }],
 };
 
@@ -62,7 +61,7 @@ function fullLesson(databasePath: string): Lesson {
     store.updateReview(lesson.id, lesson.reviewQuestions, "understood");
     const reviewed = store.get(lesson.id);
     assert.ok(reviewed);
-    return reviewed;
+    return { ...reviewed, sourceDiff: "- res.name\n+ (await res.json()).name" };
   } finally {
     store.close();
   }

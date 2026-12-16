@@ -55,8 +55,7 @@ test("unentitled login defers remote sync setup until the account is entitled", 
     const engine = createSyncEngine(store, backend);
     const login = await engine.login(credentials);
     assert.equal(login.entitled, true);
-    const pulled = await engine.pull();
-    assert.equal(pulled.applied, 1);
+    assert.equal(store.list().length, 1);
   })();
 });
 

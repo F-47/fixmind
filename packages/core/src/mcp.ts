@@ -173,7 +173,6 @@ export const lessonInputSchema = z.object({
     .describe("A small exercise the developer can do without copying the fix."),
   reviewQuestions: z.array(reviewQuestionSchema).min(1),
   understanding: z.enum(["understood", "partial", "copied_blindly", "unknown"]).default("unknown"),
-  sourceDiff: z.string().optional(),
   tags: z
     .array(
       z.object({
@@ -275,16 +274,13 @@ export function createLearningLessonServer(
         const projectPath = candidate.projectPath;
         if (
           projectPath &&
-          (!candidate.sourceDiff ||
-            candidate.filesChanged.length === 0 ||
+          (candidate.filesChanged.length === 0 ||
             !candidate.mistakePattern ||
             !candidate.codeExample ||
             !candidate.concepts ||
             candidate.concepts.length === 0)
         ) {
-          const git = readGitContext(projectPath);
-          const autofill = buildGitAutofill(git);
-          candidate.sourceDiff ||= git.sourceDiff;
+          const autofill = buildGitAutofill(readGitContext(projectPath));
           if (candidate.filesChanged.length === 0) candidate.filesChanged = autofill.filesChanged;
           if (!candidate.concepts || candidate.concepts.length === 0)
             candidate.concepts = autofill.concepts;

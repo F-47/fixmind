@@ -1,14 +1,19 @@
-import { ChevronDown } from "lucide-react";
+import { Brain } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LessonDeleteControl } from "@/components/lesson/LessonDeleteControl";
 import {
   LessonExplanationCoverageHint,
-  LessonSelfCheckButtons,
+  RevealLabel,
+  RevealRegion,
 } from "@/components/lesson/LessonRecallBlock";
-import { lessonSectionHeading } from "@/components/lesson/lessonStyles";
+import { LessonSection } from "@/components/lesson/LessonSection";
+import { SECTIONS } from "@/components/lesson/lessonSections";
 import { cn } from "@/components/shared/cn";
+import { field, primaryButton, secondaryButton } from "@/components/shared/controlStyles";
+import { panel } from "@/components/shared/layoutStyles";
 import { MarkdownText } from "@/components/shared/MarkdownText";
 import { SelectInput } from "@/components/shared/SelectInput";
+import { SelfCheckButtons } from "@/components/shared/SelfCheckButtons";
 import type { LessonReviewForm } from "@/hooks/useLessonReviewForm";
 import type { DashboardLesson, Understanding } from "@/lib/types";
 
@@ -56,40 +61,29 @@ export function LessonQuestionsSection({
   const recallChecked = recallKeys.filter((key) => form.selfCheck(key)).length;
 
   return (
-    <>
-      <div className="mt-12 border-t border-line pt-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">Check your understanding</h2>
-          {totalQuestions > 0 && (
-            <span className="font-mono text-[10px] uppercase tracking-[.2em] text-muted">
-              {checkedCount} / {totalQuestions} self-checked
-            </span>
-          )}
-        </div>
+    <div className={panel}>
+      <LessonSection section={SECTIONS.check}>
         {totalQuestions > 0 && (
-          <div className="mt-3 h-px w-full bg-line">
-            <div
-              className="h-px bg-accent transition-[width] duration-300"
-              style={{ width: `${(checkedCount / totalQuestions) * 100}%` }}
-            />
-          </div>
+          <p className="text-sm text-muted tabular-nums">
+            {checkedCount} of {totalQuestions} checked
+          </p>
         )}
         {lesson.reviewQuestions.map((question, index) => {
           const isRevealed = Boolean(form.isRevealed(question.id));
           const check = form.selfCheck(question.id);
           return (
-            <div
-              className="grid grid-cols-[2.5rem_1fr] gap-5 border-t border-line py-7 first:border-t-0"
-              key={question.id}
-            >
-              <div className="font-serif text-3xl leading-none text-muted/25">
-                {String(index + 1).padStart(2, "0")}
-              </div>
+            <div className="mt-6 grid grid-cols-[1.25rem_minmax(0,1fr)] gap-2" key={question.id}>
+              <span className="text-base leading-relaxed text-muted tabular-nums">
+                {index + 1}.
+              </span>
               <div>
-                <MarkdownText className="text-base font-medium">{question.question}</MarkdownText>
+                <MarkdownText className="max-w-[76ch] text-[17px] leading-relaxed font-medium">
+                  {question.question}
+                </MarkdownText>
                 {reviewMode && (
                   <textarea
-                    className="mt-4 min-h-28 w-full border border-line bg-surface p-3 text-ink outline-none focus:border-accent"
+                    aria-label={`Answer to question ${index + 1}`}
+                    className={cn(field, "mt-3 min-h-28 p-3 text-base")}
                     value={form.answer(question.id)}
                     onChange={(event) => form.setAnswer(question.id, event.target.value)}
                     placeholder="Answer in your own words before revealing the expected answer"
@@ -97,50 +91,42 @@ export function LessonQuestionsSection({
                 )}
                 <button
                   type="button"
-                  className="mt-3 flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 font-mono text-[10px] uppercase tracking-[.2em] text-muted transition hover:text-accent"
+                  className={cn(secondaryButton, "mt-3")}
                   onClick={() => form.toggleReveal(question.id)}
                 >
-                  <ChevronDown
-                    className={cn("size-3 transition-transform", isRevealed && "rotate-180")}
-                  />
-                  {isRevealed ? "Hide expected answer" : "Reveal expected answer"}
+                  <RevealLabel revealed={isRevealed} />
                 </button>
-                <div
-                  className={cn(
-                    "mt-4 grid transition-[grid-template-rows] duration-300 ease-out",
-                    isRevealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                <RevealRegion revealed={isRevealed}>
+                  <MarkdownText className="max-w-[76ch] text-[17px] leading-relaxed">
+                    {question.expectedAnswer}
+                  </MarkdownText>
+                  {reviewMode && (
+                    <LessonExplanationCoverageHint
+                      answer={form.answer(question.id)}
+                      reference={question.expectedAnswer}
+                    />
                   )}
-                >
-                  <div className="overflow-hidden">
-                    <MarkdownText className="text-sm leading-relaxed text-muted">
-                      {question.expectedAnswer}
-                    </MarkdownText>
-                    {reviewMode && (
-                      <LessonExplanationCoverageHint
-                        answer={form.answer(question.id)}
-                        reference={question.expectedAnswer}
-                      />
-                    )}
-                    <LessonSelfCheckButtons
+                  <div className="mt-4">
+                    <SelfCheckButtons
                       value={check}
                       onChange={(value) => form.setSelfCheck(question.id, value)}
                     />
                   </div>
-                </div>
+                </RevealRegion>
               </div>
             </div>
           );
         })}
-      </div>
+      </LessonSection>
 
       {lesson.reviewQuestions.some((q) => q.userAnswer) && (
         <>
-          <h2 className={lessonSectionHeading}>Your previous answers</h2>
+          <h3 className="mt-8 mb-3 text-lg font-semibold tracking-tight">Your previous answers</h3>
           <div className="grid gap-4">
             {lesson.reviewQuestions
               .filter((q) => q.userAnswer)
               .map((q) => (
-                <div className="border-l-2 border-line pl-3 text-sm text-muted" key={q.id}>
+                <div className="max-w-[76ch] text-[17px] leading-relaxed text-muted" key={q.id}>
                   <p className="font-medium text-ink">{q.question}</p>
                   <p className="mt-1">{q.userAnswer}</p>
                 </div>
@@ -149,13 +135,17 @@ export function LessonQuestionsSection({
         </>
       )}
 
-      {form.error && <p className="mt-6 text-sm text-danger">{form.error}</p>}
+      {form.error && (
+        <p role="alert" className="mt-6 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
+          {form.error}
+        </p>
+      )}
 
       {reviewMode ? (
         <div className="mt-8 border-t border-line pt-8">
-          <p className="mb-4 font-mono text-[10px] uppercase tracking-[.15em] text-muted">
-            Self-check score: {recallScore} / {recallKeys.length} ({recallChecked} /{" "}
-            {recallKeys.length} checked)
+          <p className="mb-4 text-sm text-muted tabular-nums">
+            Self-check score {recallScore} of {recallKeys.length}, with {recallChecked} of{" "}
+            {recallKeys.length} checked
           </p>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
@@ -169,7 +159,7 @@ export function LessonQuestionsSection({
               />
               <button
                 type="button"
-                className="cursor-pointer border-0 bg-accent px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-page disabled:opacity-50"
+                className={primaryButton}
                 onClick={() => void form.submit()}
                 disabled={!form.understanding || form.saving}
               >
@@ -187,11 +177,8 @@ export function LessonQuestionsSection({
       ) : (
         <div className="mt-8 border-t border-line pt-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <button
-              type="button"
-              className="cursor-pointer border-0 bg-accent px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-page"
-              onClick={onStartReview}
-            >
+            <button type="button" className={primaryButton} onClick={onStartReview}>
+              <Brain className="size-4" />
               Test my recall
             </button>
             <LessonDeleteControl
@@ -203,6 +190,6 @@ export function LessonQuestionsSection({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

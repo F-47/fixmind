@@ -1,7 +1,16 @@
 import dns from "node:dns";
 import { createClient } from "@supabase/supabase-js";
 import { openInBrowser } from "../browser.js";
-import { createOAuthFlow } from "./oauth.js";
+import {
+  fetchVersionsSince,
+  type RemoteVersion,
+  toPulledRow,
+  toRemoteRow,
+  uploadBatches,
+} from "./lesson-rows.js";
+import { createOAuthFlow, MemoryAuthStorage } from "./oauth.js";
+import { EPOCH } from "./reconcile.js";
+import { SessionExpiredError, type SessionTokens, throwAuthError, toTokens } from "./session.js";
 
 // Some networks resolve AAAA records that time out instead of failing fast,
 // which undici's fetch surfaces as an opaque "TypeError: fetch failed".
@@ -19,6 +28,9 @@ export class InvalidCredentialsError extends Error {
     this.name = "InvalidCredentialsError";
   }
 }
+
+const DOWNLOAD_BATCH_ROWS = 20;
+const MIN_TOKEN_LIFETIME_MS = 10 * 60 * 1000;
 
 export interface SyncRow {
   lessonId: string;
@@ -42,6 +54,14 @@ export interface SyncUserRecord {
   salt: string;
   verifierCiphertext: string;
   verifierIv: string;
+  keyId?: string;
+}
+
+export interface KeyReplacement {
+  currentKeyId: string;
+  record: SyncUserRecord & { keyId: string };
+  lessonCount: number;
+  seenSyncedAt: string;
 }
 
 export interface OAuthSession {
@@ -51,10 +71,8 @@ export interface OAuthSession {
   refreshToken: string;
 }
 
-export interface SessionTokens {
-  accessToken: string;
-  refreshToken: string;
-}
+// Rows this device already has come back without their content, to avoid downloading it again.
+export type HasVersion = (lessonId: string, updatedAt: string) => boolean;
 
 export interface SyncBackend {
   signIn(
@@ -71,71 +89,63 @@ export interface SyncBackend {
   getEntitlement(session: SessionTokens): Promise<Entitlement | undefined>;
   getUserRecord(userId: string, session: SessionTokens): Promise<SyncUserRecord | undefined>;
   createUserRecord(userId: string, session: SessionTokens, record: SyncUserRecord): Promise<void>;
-  upsertLessons(userId: string, session: SessionTokens, rows: SyncRow[]): Promise<void>;
+  upsertLessons(
+    userId: string,
+    session: SessionTokens,
+    rows: SyncRow[],
+    keyId?: string,
+  ): Promise<void>;
+  stageLessons(
+    userId: string,
+    session: SessionTokens,
+    rows: SyncRow[],
+    keyId: string,
+  ): Promise<void>;
+  discardStagedLessons(session: SessionTokens): Promise<void>;
+  latestSyncedAt(userId: string, session: SessionTokens): Promise<string>;
+  replaceUserRecord(session: SessionTokens, replacement: KeyReplacement): Promise<void>;
+  signOutOtherDevices(session: SessionTokens): Promise<void>;
   fetchLessonsSince(
     userId: string,
     session: SessionTokens,
     since: string,
+    hasVersion?: HasVersion,
   ): Promise<PulledSyncRow[]>;
 }
 
-const EXPIRED_SESSION_CODES: ReadonlySet<string> = new Set([
-  "refresh_token_not_found",
-  "refresh_token_already_used",
-  "session_not_found",
-  "session_expired",
-  "user_not_found",
-  "bad_jwt",
-]);
-
-export const SESSION_EXPIRED_MESSAGE =
-  "Your sync session has expired. Run `npx fixmind login` again.";
-
-export class SessionExpiredError extends Error {
-  constructor(readonly code: string) {
-    super(SESSION_EXPIRED_MESSAGE);
-    this.name = "SessionExpiredError";
-  }
-}
-
-class MemoryAuthStorage {
-  private store = new Map<string, string>();
-  getItem(key: string): string | null {
-    return this.store.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.store.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.store.delete(key);
-  }
-}
+const REPLACE_KEY_ERRORS: Record<string, string> = {
+  sync_changed_elsewhere:
+    "Another device synced during the update, so nothing was changed. Run the command again.",
+  sync_upload_incomplete:
+    "Some lessons did not finish uploading, so nothing was changed. Run the command again.",
+  sync_sign_in_too_old: "This sign-in is too old. Run the command again to sign in again.",
+};
 
 export function createSupabaseBackend(url: string, anonKey: string): SyncBackend {
-  function client() {
-    return createClient(url, anonKey);
+  function authClient() {
+    return createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
   }
 
   async function startSession(session: SessionTokens) {
-    const supabase = client();
+    const supabase = authClient();
     const { data, error } = await supabase.auth.setSession({
       access_token: session.accessToken,
       refresh_token: session.refreshToken,
     });
-    if (error?.code && EXPIRED_SESSION_CODES.has(error.code)) {
-      throw new SessionExpiredError(error.code);
-    }
-    if (error) throw new Error(`Sync auth error: ${error.message}`);
+    throwAuthError(error);
     return { supabase, active: data.session };
   }
 
-  async function withSession(session: SessionTokens) {
-    return (await startSession(session)).supabase;
+  // A fixed token, because a refresh here would invalidate the saved one without replacing it.
+  function dataClient({ accessToken }: SessionTokens) {
+    return createClient(url, anonKey, { accessToken: async () => accessToken });
   }
 
   return {
     async signIn(email, password) {
-      const supabase = client();
+      const supabase = authClient();
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error?.code === "invalid_credentials") throw new InvalidCredentialsError();
       if (error || !data.session)
@@ -148,7 +158,7 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
     },
 
     async signUp(email, password) {
-      const supabase = client();
+      const supabase = authClient();
       const { data, error } = await supabase.auth.signUp({ email, password });
       // With email confirmation on, Supabase hides existing accounts behind a user with no identities.
       if (error?.code === "user_already_exists" || data.user?.identities?.length === 0)
@@ -217,11 +227,19 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
     async refreshSession(session) {
       const { active } = await startSession(session);
       if (!active) throw new SessionExpiredError("no_session");
-      return { accessToken: active.access_token, refreshToken: active.refresh_token };
+      const expiresAt = (active.expires_at ?? 0) * 1000;
+      if (expiresAt - Date.now() > MIN_TOKEN_LIFETIME_MS) return toTokens(active);
+
+      const { data, error } = await authClient().auth.refreshSession({
+        refresh_token: active.refresh_token,
+      });
+      throwAuthError(error);
+      if (!data.session) throw new SessionExpiredError("no_session");
+      return toTokens(data.session);
     },
 
     async getEntitlement(session) {
-      const supabase = await withSession(session);
+      const supabase = dataClient(session);
       const { data, error } = await supabase
         .from("entitlements")
         .select("plan, status, current_period_end")
@@ -236,10 +254,10 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
     },
 
     async getUserRecord(userId, session) {
-      const supabase = await withSession(session);
+      const supabase = dataClient(session);
       const { data, error } = await supabase
         .from("sync_users")
-        .select("salt, verifier_ciphertext, verifier_iv")
+        .select("salt, verifier_ciphertext, verifier_iv, key_id")
         .eq("user_id", userId)
         .maybeSingle();
       if (error) throw new Error(`Sync lookup failed: ${error.message}`);
@@ -248,11 +266,12 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
         salt: data.salt,
         verifierCiphertext: data.verifier_ciphertext,
         verifierIv: data.verifier_iv,
+        keyId: data.key_id,
       };
     },
 
     async createUserRecord(userId, session, record) {
-      const supabase = await withSession(session);
+      const supabase = dataClient(session);
       const { error } = await supabase.from("sync_users").insert({
         user_id: userId,
         salt: record.salt,
@@ -267,39 +286,95 @@ export function createSupabaseBackend(url: string, anonKey: string): SyncBackend
       if (error) throw new Error(`Sync setup failed: ${error.message}`);
     },
 
-    async upsertLessons(userId, session, rows) {
+    async upsertLessons(userId, session, rows, keyId) {
       if (rows.length === 0) return;
-      const supabase = await withSession(session);
-      const { error } = await supabase.from("lessons_sync").upsert(
-        rows.map((row) => ({
-          user_id: userId,
-          lesson_id: row.lessonId,
-          ciphertext: row.ciphertext,
-          iv: row.iv,
-          updated_at: row.updatedAt,
-          deleted: row.deleted === true,
-        })),
-      );
-      if (error) throw new Error(`Push failed: ${error.message}`);
+      const supabase = dataClient(session);
+      for (const batch of uploadBatches(rows)) {
+        const { error } = await supabase
+          .from("lessons_sync")
+          .upsert(batch.map((row) => toRemoteRow(userId, row, keyId)));
+        if (error) throw new Error(`Push failed: ${error.message}`);
+      }
     },
 
-    async fetchLessonsSince(userId, session, since) {
-      const supabase = await withSession(session);
+    async stageLessons(userId, session, rows, keyId) {
+      const supabase = dataClient(session);
+      for (const batch of uploadBatches(rows)) {
+        // Staged rows are hidden from reads, which an upsert would need.
+        const { error } = await supabase
+          .from("lessons_sync")
+          .insert(batch.map((row) => toRemoteRow(userId, row, keyId)));
+        if (error) throw new Error(`Upload failed: ${error.message}`);
+      }
+    },
+
+    async discardStagedLessons(session) {
+      const supabase = dataClient(session);
+      const { error } = await supabase.rpc("discard_unused_sync_rows");
+      if (error) throw new Error(`Sync cleanup failed: ${error.message}`);
+    },
+
+    async latestSyncedAt(userId, session) {
+      const supabase = dataClient(session);
       const { data, error } = await supabase
         .from("lessons_sync")
-        .select("lesson_id, ciphertext, iv, updated_at, deleted, synced_at")
+        .select("synced_at")
         .eq("user_id", userId)
-        .gt("synced_at", since)
-        .order("synced_at", { ascending: true });
-      if (error) throw new Error(`Pull failed: ${error.message}`);
-      return (data ?? []).map((row) => ({
-        lessonId: row.lesson_id as string,
-        ciphertext: row.ciphertext as string,
-        iv: row.iv as string,
-        updatedAt: row.updated_at as string,
-        deleted: row.deleted === true,
-        syncedAt: row.synced_at as string,
-      }));
+        .order("synced_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(`Sync lookup failed: ${error.message}`);
+      return data?.synced_at ?? EPOCH;
+    },
+
+    async replaceUserRecord(session, { currentKeyId, record, lessonCount, seenSyncedAt }) {
+      const supabase = dataClient(session);
+      const { error } = await supabase.rpc("replace_sync_key", {
+        p_current_key_id: currentKeyId,
+        p_key_id: record.keyId,
+        p_salt: record.salt,
+        p_verifier_ciphertext: record.verifierCiphertext,
+        p_verifier_iv: record.verifierIv,
+        p_row_count: lessonCount,
+        p_seen_synced_at: seenSyncedAt,
+      });
+      if (error) {
+        throw new Error(
+          REPLACE_KEY_ERRORS[error.message] ?? `Passphrase update failed: ${error.message}`,
+        );
+      }
+    },
+
+    async signOutOtherDevices(session) {
+      const { supabase } = await startSession(session);
+      const { error } = await supabase.auth.signOut({ scope: "others" });
+      if (error) throw new Error(`Sign out failed: ${error.message}`);
+    },
+
+    async fetchLessonsSince(userId, session, since, hasVersion = () => false) {
+      const supabase = dataClient(session);
+      const versions = await fetchVersionsSince(supabase, userId, since);
+      const isKnown = (row: RemoteVersion) =>
+        !row.deleted && hasVersion(row.lesson_id, row.updated_at);
+      const rows: PulledSyncRow[] = versions
+        .filter(isKnown)
+        .map((row) => toPulledRow({ ...row, ciphertext: "", iv: "" }, row.synced_at));
+
+      const changed = versions.filter((row) => !isKnown(row));
+      const syncedAt = new Map(changed.map((row) => [row.lesson_id, row.synced_at]));
+      for (let start = 0; start < changed.length; start += DOWNLOAD_BATCH_ROWS) {
+        const { data, error } = await supabase
+          .from("lessons_sync")
+          .select("lesson_id, ciphertext, iv, updated_at, deleted")
+          .eq("user_id", userId)
+          .in(
+            "lesson_id",
+            changed.slice(start, start + DOWNLOAD_BATCH_ROWS).map((row) => row.lesson_id),
+          );
+        if (error) throw new Error(`Pull failed: ${error.message}`);
+        for (const row of data) rows.push(toPulledRow(row, syncedAt.get(row.lesson_id) ?? since));
+      }
+      return rows;
     },
   };
 }
