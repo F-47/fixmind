@@ -50,8 +50,8 @@ export default function MemorySection() {
             </span>
           </div>
 
-          <div className="mt-6 grid gap-5">
-            <div className="grid gap-5 sm:flex sm:items-end sm:justify-between sm:gap-6">
+          <div className="mt-6 grid grid-cols-1 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:flex sm:items-end sm:justify-between sm:gap-6">
               <div className="min-w-0">
                 <div className="font-serif text-5xl font-bold tracking-tight text-ink">3</div>
                 <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">
@@ -113,7 +113,7 @@ function MemoryStatus({
     >
       <span
         className={cn(
-          "mt-1 size-2 rounded-full",
+          "mt-1 size-2 shrink-0 rounded-full",
           tone === "good" ? "bg-good" : "bg-accent",
           tone === "relevant" && "shadow-[0_0_0_3px_rgba(var(--color-accent-rgb),0.12)]",
         )}

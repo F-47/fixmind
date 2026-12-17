@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "16e382972e99591fb07c1499897544db31a1df12",
+  "sourceCommit": "7372bd24b3b9b015e92590430185954a622b5fc7",
   "dirtyWorkingTree": false,
   "fileCount": 366,
   "files": [
@@ -306,7 +306,7 @@
     },
     {
       "path": "apps/website/components/home/howItWorksSection.tsx",
-      "sha256": "f35aa41d6600de3d0a33451ddd4d21867eceb7a558e157da709ebdd501916263"
+      "sha256": "db7644684648d622c0975282b19c290be272ede3fa4bf3b0000fa1d0ab49a200"
     },
     {
       "path": "apps/website/components/home/index.tsx",
@@ -318,7 +318,7 @@
     },
     {
       "path": "apps/website/components/home/memorySection.tsx",
-      "sha256": "25c7f6f6cd88dbaf51d40ced2740c4d9476e0a2ad0cedcbfb2495ab6ade9fceb"
+      "sha256": "1634d6c07ca66d30d24178e69567fb0388275fbb978ca53e1064b14e0d0a0698"
     },
     {
       "path": "apps/website/components/home/terminalCard.tsx",
