@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "16e382972e99591fb07c1499897544db31a1df12",
+  "sourceCommit": "3c6ef76e23ce6c5bc2c3d26bb82cde060a306ac9",
   "dirtyWorkingTree": false,
-  "fileCount": 366,
+  "fileCount": 368,
   "files": [
     {
       "path": ".gitattributes",
@@ -306,7 +306,7 @@
     },
     {
       "path": "apps/website/components/home/howItWorksSection.tsx",
-      "sha256": "f35aa41d6600de3d0a33451ddd4d21867eceb7a558e157da709ebdd501916263"
+      "sha256": "db7644684648d622c0975282b19c290be272ede3fa4bf3b0000fa1d0ab49a200"
     },
     {
       "path": "apps/website/components/home/index.tsx",
@@ -318,7 +318,7 @@
     },
     {
       "path": "apps/website/components/home/memorySection.tsx",
-      "sha256": "25c7f6f6cd88dbaf51d40ced2740c4d9476e0a2ad0cedcbfb2495ab6ade9fceb"
+      "sha256": "1634d6c07ca66d30d24178e69567fb0388275fbb978ca53e1064b14e0d0a0698"
     },
     {
       "path": "apps/website/components/home/terminalCard.tsx",
@@ -354,7 +354,7 @@
     },
     {
       "path": "apps/website/components/shared/Footer.tsx",
-      "sha256": "39f0d81c46434daa3412b4f45bef3714a538f3819ee2a85715c1a0071a5f96d3"
+      "sha256": "469b45e066e0da82a3af00f94e36dc9643a4a78af0c4a0f62b45ae5911411e97"
     },
     {
       "path": "apps/website/components/shared/Logo.tsx",
@@ -362,7 +362,11 @@
     },
     {
       "path": "apps/website/components/shared/Nav.tsx",
-      "sha256": "820627b1312c34900d007e4593b9423b7c6a2f27cf4ae0c7f2cd29c48a13e15c"
+      "sha256": "9e6f612ef68bb02fa1db1bcedd617ba6613573a47352f140a390078fae79c87e"
+    },
+    {
+      "path": "apps/website/components/shared/ProjectLinks.tsx",
+      "sha256": "fa4de7bdd97341be44a18d041ea7ea6acae7586510fc4aae2e0b1d195ccf2f60"
     },
     {
       "path": "apps/website/components/shared/Web3FormsCaptcha.tsx",
@@ -370,7 +374,7 @@
     },
     {
       "path": "apps/website/components/shared/constants.ts",
-      "sha256": "3e344421c73687a3ec2f7779ee31c0ad99e3c5e8e08bd5096b9ec093da065351"
+      "sha256": "0cb902d4902f9735509f851eb3d419bc4c827aa6f37991f4978e74a56e143a80"
     },
     {
       "path": "apps/website/components/ui/CommandSnippet.tsx",
@@ -467,6 +471,10 @@
     {
       "path": "apps/website/public/logos/google.svg",
       "sha256": "0594c48f0a58ee2fd98f9369c3a9ba0b8d34aadddd70dd8ea8de85fad3c22a4b"
+    },
+    {
+      "path": "apps/website/public/logos/npm.svg",
+      "sha256": "30768eba2e93e95e69099c034a4a0427e9f1ed694814af37328141564072bd99"
     },
     {
       "path": "apps/website/services/queries.ts",

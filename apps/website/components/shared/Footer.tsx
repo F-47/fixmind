@@ -1,5 +1,6 @@
 import { CONTACT_EMAIL } from "./constants";
 import { Logo } from "./Logo";
+import { ProjectLinks } from "./ProjectLinks";
 
 export function Footer() {
   return (
@@ -27,6 +28,7 @@ export function Footer() {
           </a>
           <span className="hidden h-1 w-1 rounded-full bg-line md:inline-block" />
           <p>Built for Claude Code, Cursor, and Codex.</p>
+          <ProjectLinks placement="footer" />
         </div>
       </div>
     </footer>

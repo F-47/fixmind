@@ -10,7 +10,7 @@ export default function HowItWorksSection() {
         <h2 className="mt-3 max-w-xl font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           Four steps, none of them yours to remember.
         </h2>
-        <div className="mt-14 grid gap-16 lg:grid-cols-[1fr_400px] lg:items-start">
+        <div className="mt-14 grid grid-cols-1 gap-16 lg:grid-cols-[1fr_400px] lg:items-start">
           <div>
             <HowStep number="01" title="Set up the MCP server" command="npx fixmind setup">
               Use <code className="text-ink">npx fixmind setup</code> to register the MCP server
@@ -97,11 +97,11 @@ function DashboardPreview() {
   return (
     <TerminalShell title="npx fixmind dashboard">
       <div className="px-5 py-5">
-        <div className="flex items-baseline justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
           <p className="font-mono text-xs uppercase tracking-[0.15em] text-ink">
             Your lessons <span className="text-muted">(3)</span>
           </p>
-          <div className="flex gap-3 font-mono text-[10px] uppercase tracking-[0.15em] text-muted">
+          <div className="flex gap-3 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.15em] text-muted">
             <span className="text-accent">All</span>
             <span>Not learned</span>
             <span>Learned</span>
