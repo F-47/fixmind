@@ -13,6 +13,7 @@ import {
 } from "@/lib/scroll";
 import { useSessionQuery } from "@/services/queries";
 import { Logo } from "./Logo";
+import { ProjectLinks } from "./ProjectLinks";
 
 function sectionFromHash(hash: string): string | null {
   const value = hash.replace(/^#/, "");
@@ -232,6 +233,7 @@ export function Nav() {
           </nav>
 
           <div className="flex items-center gap-3">
+            <ProjectLinks placement="nav" className="hidden sm:flex" />
             <Link
               href="/docs/quickstart"
               className="rounded-md border border-line px-3 py-1.5 text-sm text-ink transition-colors hover:border-accent/60 hover:text-accent"
