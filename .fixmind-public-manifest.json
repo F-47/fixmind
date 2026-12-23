@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "sourceCommit": "3c6ef76e23ce6c5bc2c3d26bb82cde060a306ac9",
+  "sourceCommit": "7260aeb53cf92e9d5da78efc361c7447d79aa938",
   "dirtyWorkingTree": false,
-  "fileCount": 368,
+  "fileCount": 392,
   "files": [
     {
       "path": ".gitattributes",
@@ -26,7 +26,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "d1fded34492cfdb169c654abf926afae27df5606bae2128f7d8745f25983babd"
+      "sha256": "f4536750cd79dc92995134b886f2efeae12d93d5881140273c18c4bef23a1a8a"
     },
     {
       "path": ".github/workflows/desktop-release.yml",
@@ -34,11 +34,11 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "ad489aebe15b67fbdd6d1987b3f4e54a71936eca6bf408fb6ebe90207ab45070"
+      "sha256": "e8cad0d0be15156b36b0ccb06a22d3a5562a3a03e11c660720e8f467d5b62b0a"
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "c6a91f147546a9c54f477984be0042e5342abb294fed2795044f72b286826b6e"
+      "sha256": "c7e5233b6aad17183310e4b5cfa9500ba81510c7f874fe2155baccdf4a69ef5e"
     },
     {
       "path": "CODE_OF_CONDUCT.md",
@@ -498,7 +498,7 @@
     },
     {
       "path": "biome.json",
-      "sha256": "bda34b8f9f24ed7d318e9bb4dbee7c6e8edf695861946e131e29e593814f9743"
+      "sha256": "2731f86eea7b702d2d5ce455f1a53e6cebba6043611d897e74585c5642c0942c"
     },
     {
       "path": "docs/adr/0001-propagate-deletes-with-tombstones.md",
@@ -506,7 +506,7 @@
     },
     {
       "path": "docs/cli-reference.md",
-      "sha256": "80bc278ae01cbea97391f6788de3d6900672d851bddcdee52fdbb57b60d1ba74"
+      "sha256": "a8477d8df264f61e1deb65e71f94aba0213ff7d88b51e2cfca7cbb920f1616d9"
     },
     {
       "path": "docs/commercial-service-boundary.md",
@@ -518,7 +518,7 @@
     },
     {
       "path": "docs/lesson-schema.md",
-      "sha256": "fa556e6900c888d76aa66402ef13a7c18ddae4d6c0569a70e019dd9100d9e5e2"
+      "sha256": "8298af06cf6cc78cc2f3ed3bce8d534cbdc3ad3cd00a434d41556a4a9204d4e1"
     },
     {
       "path": "docs/mcp-clients.md",
@@ -526,7 +526,7 @@
     },
     {
       "path": "docs/mcp-integration.md",
-      "sha256": "745d198f29d4bc731017bdce76801dd865b87e394455460d575251485d5f1030"
+      "sha256": "d5aa6f2d189dbd42127caa7f50eea5ccc2fee09cf43d687c5d466f7488f69472"
     },
     {
       "path": "docs/quickstart.md",
@@ -541,16 +541,32 @@
       "sha256": "d6eb7b82b294555a010adb2b78750ba992f66b5d3fef13db00e639455e3dd8b2"
     },
     {
+      "path": "e2e/dashboard.spec.ts",
+      "sha256": "ae748520e1aceb0031f82be01c920a3abc82a80a77b5ec33d3898bcea79948be"
+    },
+    {
+      "path": "e2e/fixtures.ts",
+      "sha256": "3bc0c4e30e455e8db79b0a55f7b82ffe81c75fe0a21de7df62dbf8335465080b"
+    },
+    {
+      "path": "e2e/tsconfig.json",
+      "sha256": "c9b4aa4e2d41ee053372654df0641858d3b0c9b4796a1915bbdcbc2b5b10e7a3"
+    },
+    {
       "path": "package-lock.json",
-      "sha256": "5cc041420c567d84de43377e656795f887f5a92b947208dfaf6597d6b0dd4f3f"
+      "sha256": "6a06b914abab685928e13ffa31e14bb9f2768c20b1fa9065b70d34ded4eead7a"
     },
     {
       "path": "package.json",
-      "sha256": "a3fb8b864e4cf758d0d72739f5fc47013823505f480e19eea01ee7a1a2a65de1"
+      "sha256": "53c7e1a4eaf1c7fb106de4e8016614eee08a13f439e46417ba97584b24c673ca"
+    },
+    {
+      "path": "packages/core/.c8rc.json",
+      "sha256": "db7c9413655787947993432d57b69b15ce01ce77059f586f954ffb2be9700469"
     },
     {
       "path": "packages/core/README.md",
-      "sha256": "a3aa49c69f123754a6d430eee63ee2776f6d94287a7644ee1c21579246618675"
+      "sha256": "c794c48375ae210065a50bfe5ecb08ae3f5915a01af54370d996bd742e176881"
     },
     {
       "path": "packages/core/count.cjs",
@@ -558,7 +574,7 @@
     },
     {
       "path": "packages/core/docs/cli-reference.md",
-      "sha256": "80bc278ae01cbea97391f6788de3d6900672d851bddcdee52fdbb57b60d1ba74"
+      "sha256": "a8477d8df264f61e1deb65e71f94aba0213ff7d88b51e2cfca7cbb920f1616d9"
     },
     {
       "path": "packages/core/docs/faq.md",
@@ -566,7 +582,7 @@
     },
     {
       "path": "packages/core/docs/lesson-schema.md",
-      "sha256": "fa556e6900c888d76aa66402ef13a7c18ddae4d6c0569a70e019dd9100d9e5e2"
+      "sha256": "8298af06cf6cc78cc2f3ed3bce8d534cbdc3ad3cd00a434d41556a4a9204d4e1"
     },
     {
       "path": "packages/core/docs/mcp-clients.md",
@@ -574,7 +590,7 @@
     },
     {
       "path": "packages/core/docs/mcp-integration.md",
-      "sha256": "745d198f29d4bc731017bdce76801dd865b87e394455460d575251485d5f1030"
+      "sha256": "d5aa6f2d189dbd42127caa7f50eea5ccc2fee09cf43d687c5d466f7488f69472"
     },
     {
       "path": "packages/core/docs/quickstart.md",
@@ -586,7 +602,7 @@
     },
     {
       "path": "packages/core/package.json",
-      "sha256": "d8ef2848ca2441a94b0e784459ed6ef519c63966f454fa5e16f760419c588a53"
+      "sha256": "fb5ed0829fee46fe5b67c4b47e7c226a71b5c4aff416f0db0a7939dac9b395ea"
     },
     {
       "path": "packages/core/scripts/bench-dashboard.mjs",
@@ -618,7 +634,7 @@
     },
     {
       "path": "packages/core/src/cli-utils.ts",
-      "sha256": "1d94a50abb35ccad0464e89d371f0335ecea4e9cc8caf5d442dd396c577be44f"
+      "sha256": "f429e4b579e8032b6c3b7e1ccbf6bbde14e74378742b2d1d4c10a1583cc00676"
     },
     {
       "path": "packages/core/src/cli.ts",
@@ -690,15 +706,15 @@
     },
     {
       "path": "packages/core/src/commands/review.ts",
-      "sha256": "17373586e34c80a580e1f433be735fd1dd5df4c014a32f174598c78dc4dd5290"
+      "sha256": "6275862c17016d6becf2dc1cad3b4bfe2c7d1bc1985484e740a6aece037654e0"
     },
     {
       "path": "packages/core/src/commands/save-from-summary.ts",
-      "sha256": "bace9ec3029b2e3365505b9ad453c6b79b13d7c9b881bf82848d1a95ce57ffa6"
+      "sha256": "6b4a95a3bd6bf204a14a32fcf2835f2c287f573fe53629493f82993984ac40fb"
     },
     {
       "path": "packages/core/src/commands/save.ts",
-      "sha256": "ed3018517f9603291ce732e91d1d82ea9f29103446fab92ca5d6a6c16f3554ba"
+      "sha256": "f8742ed63cc9e12df1982c6290aa697de8a3e7e8726081786cb903e04573e6de"
     },
     {
       "path": "packages/core/src/commands/search.ts",
@@ -706,7 +722,7 @@
     },
     {
       "path": "packages/core/src/commands/settings.ts",
-      "sha256": "d044fa5c451cd2ec61f4857e34ad580d8e6ec80a743c71c662471f8cdb63206f"
+      "sha256": "10c06c67f4fd3916a4df912634f2d140cdbdc53ba47502cbbcfd361678183819"
     },
     {
       "path": "packages/core/src/commands/setup.ts",
@@ -738,7 +754,7 @@
     },
     {
       "path": "packages/core/src/config.ts",
-      "sha256": "9373ee73a2c45bc860f3ced67ba7c5d751be37d9fcf3df80fdf71a12303d1ce8"
+      "sha256": "fa2138709395df9c8f0126df34586250772b4e0c522afbf275caf0ae6ef0e084"
     },
     {
       "path": "packages/core/src/crypto.ts",
@@ -746,7 +762,7 @@
     },
     {
       "path": "packages/core/src/dashboard-data.ts",
-      "sha256": "aa9cfb4b42437b98a794e99c9bdacb080df814a2ba77a9a1839dcf3590a73ace"
+      "sha256": "85f5327a281a4bffbe318760423c1753de48a75fd6125d3f08aa23ac79a996e3"
     },
     {
       "path": "packages/core/src/dashboard-http.ts",
@@ -754,7 +770,7 @@
     },
     {
       "path": "packages/core/src/dashboard.ts",
-      "sha256": "65c79825ffeb1209a632e96754dafd862c9db07c3e28a35604bc3a4f2e715091"
+      "sha256": "039b6833d6219f6c151ef6c40298a890c892a583810ecf81da3f0f9d4da373f0"
     },
     {
       "path": "packages/core/src/data-management.ts",
@@ -770,7 +786,7 @@
     },
     {
       "path": "packages/core/src/diagnostics.ts",
-      "sha256": "1bd1bab649ab30e6ba25cc9a1d024bc426e4604daf3782a2fae0a54350a981c8"
+      "sha256": "8117d3d3dde4532febd7aed0b8477c1770a753d553666a30ce26dce32e7f3763"
     },
     {
       "path": "packages/core/src/export.ts",
@@ -778,7 +794,7 @@
     },
     {
       "path": "packages/core/src/git-autofill.ts",
-      "sha256": "1724ab1294953e2800fdb840e528042afc3887b4314b05c05333f834725f49f9"
+      "sha256": "5e0b208ed20e29329762abbe9842bc8857645141d1a73fceab8c3b375eecbeab"
     },
     {
       "path": "packages/core/src/git.ts",
@@ -806,7 +822,7 @@
     },
     {
       "path": "packages/core/src/lessons/lessons.ts",
-      "sha256": "5101502058572f38ad7f21434b4544a515538224302daf7b198a6fa61a8f54ce"
+      "sha256": "f5f220829de3a24e192bf168d92b059228934d48a31d062470d0d4a8b2440356"
     },
     {
       "path": "packages/core/src/lessons/quality.ts",
@@ -830,7 +846,7 @@
     },
     {
       "path": "packages/core/src/mcp.ts",
-      "sha256": "25622c23a1f2ff47392285c29412571e3d386e1be0a120c7ea7b6d80104ba37c"
+      "sha256": "162c024595fba66dc2591bfcb48516fbbfb60f5321fb6e9cb73775e1c7f2b0ae"
     },
     {
       "path": "packages/core/src/memory.ts",
@@ -838,11 +854,19 @@
     },
     {
       "path": "packages/core/src/migrations.ts",
-      "sha256": "81447a460e1165890f45dab7012b198a4b60233e34b2bae0abbbe4e66b5dbb2c"
+      "sha256": "f656ea53261f7a2c9ddec07624002f5d1de01386d97c2048d5430e3fa495694d"
     },
     {
       "path": "packages/core/src/paths.ts",
       "sha256": "f8e62b476c269215c5f539a289edf30e51c667b31ef73058d42ab98dc4c0a71e"
+    },
+    {
+      "path": "packages/core/src/repeats.ts",
+      "sha256": "3b53cf9b65259c85f50569de3f1edd654c15ca60fea4ecd991e036146d390465"
+    },
+    {
+      "path": "packages/core/src/review-plan.ts",
+      "sha256": "fd9a7b826a8745353b6b4cfcf1d35d37ca1cfb2c7f6604bd78707f87302fac90"
     },
     {
       "path": "packages/core/src/review-schedule.ts",
@@ -946,7 +970,7 @@
     },
     {
       "path": "packages/core/src/storage/store.ts",
-      "sha256": "897b3fbedb5bf9c7fc0feb1003b4651030ac897ff342d42add115bd3a65b1f2b"
+      "sha256": "62449db128cf5b03de532ee645535b245ffbadad3b6a933bedecdf266f738445"
     },
     {
       "path": "packages/core/src/storage/writes.ts",
@@ -1025,12 +1049,16 @@
       "sha256": "227451866872e43770e9ecc486e21f6f9af00616c71b21abd4d946cb89ccbe9a"
     },
     {
+      "path": "packages/core/test/cli-commands.test.ts",
+      "sha256": "3067221367c2c5b22b5760cc83fb8e134efd39c917e6601f08dd43216bc4c953"
+    },
+    {
       "path": "packages/core/test/cli.test.ts",
-      "sha256": "5bef48aeb99204a0351654ad79cb86c0ac1f349b208edc07b33b0196eb074df6"
+      "sha256": "acee772eafcbe3817551dd7270e7f6b7713bec09e8337cbbdf946a4ec0c239b4"
     },
     {
       "path": "packages/core/test/config.test.ts",
-      "sha256": "1b760bc1bd6c447c9bdff0b8e729c2bdf77582bd9700127729203e4f60048ea1"
+      "sha256": "bcff8a594502eff56f66d5cad396358e3c240d58f99698a9364f42804b09a3b4"
     },
     {
       "path": "packages/core/test/crypto.test.ts",
@@ -1041,8 +1069,12 @@
       "sha256": "230983c60f1c7c018a42715981d5132552c9ab47d6bc00e6c5a120e5b42c7062"
     },
     {
+      "path": "packages/core/test/dashboard-review.test.ts",
+      "sha256": "89d999de1bd6a1e52899b93947dd1f54a26b90fc429db3679472bca9853c352d"
+    },
+    {
       "path": "packages/core/test/dashboard.test.ts",
-      "sha256": "b374a157453c3ec7d91cab87f7438e67079bd8d380983e974dca837ff7255b6f"
+      "sha256": "7cbfe1f659f2fa8fd0bbe8aaaada45985a02526a9abcaecb44d6f1d6f6c32395"
     },
     {
       "path": "packages/core/test/data-management.test.ts",
@@ -1054,7 +1086,7 @@
     },
     {
       "path": "packages/core/test/diagnostics.test.ts",
-      "sha256": "4c2cd18cf59bfedc7f14f6205ac0c71cc6d85f874c536422269c6f6f184b5c1f"
+      "sha256": "1b9937d010c5bf888c7251d55a7f14fe4de0afba5175b0a532d3f763e7f4b845"
     },
     {
       "path": "packages/core/test/export.test.ts",
@@ -1066,7 +1098,15 @@
     },
     {
       "path": "packages/core/test/git-autofill.test.ts",
-      "sha256": "c0718d921c32b4ee40c323b78e4750eb19b9e1d74da4b80ade083d1314c8dacd"
+      "sha256": "b4787358114cd2a5e86c33269179c1e6419d3bb6114b636e9eeb7c4ae615be60"
+    },
+    {
+      "path": "packages/core/test/helpers/cli.ts",
+      "sha256": "b4d5ecb7dbf404b9322d83a37b28332532a87644a1345f68dbb059ef9fe99ac0"
+    },
+    {
+      "path": "packages/core/test/helpers/dashboard.ts",
+      "sha256": "432ab84f112d4bc3b269da23cb7d3c18c2bc429489b5ad24d232282a1f1defe3"
     },
     {
       "path": "packages/core/test/launcher.test.ts",
@@ -1082,7 +1122,7 @@
     },
     {
       "path": "packages/core/test/lessons/lessons.test.ts",
-      "sha256": "5249f627129fe88b2faa382c3dbce1041eb20c26ad76b2b18f0595585b89fe09"
+      "sha256": "928b0c9a098082b30a624439524525873ca962d7c8e50059fb9d2c38c8d2afa7"
     },
     {
       "path": "packages/core/test/lessons/validation.test.ts",
@@ -1098,7 +1138,7 @@
     },
     {
       "path": "packages/core/test/mcp/save.test.ts",
-      "sha256": "77618c7e4fdea3199f7710e48a608b4c4d82e5c82e18db1eabf14692b8bd0c87"
+      "sha256": "4ae39705c331633f748a986faaf516f32ce44ec26a7b5a4a218a53b72cb84d74"
     },
     {
       "path": "packages/core/test/memory.test.ts",
@@ -1106,11 +1146,15 @@
     },
     {
       "path": "packages/core/test/migrations.test.ts",
-      "sha256": "65b338453b1e17887f3ec0e6c9ff83943fb5dfd8bcaf07b6d7d863f61ebbf1b5"
+      "sha256": "dd9f4ba1e0f909e6b30d327c482a843410bb9c5ebc1d7aecddf29c87d508c423"
     },
     {
       "path": "packages/core/test/paths.test.ts",
       "sha256": "5131e61f2e4b04394e8a38a96f4c7d76b54816015c6dfe046a9c08cdc3ef573b"
+    },
+    {
+      "path": "packages/core/test/review-plan.test.ts",
+      "sha256": "1bc10973054855a1005420ee069afe7f66b93e42c10671d2ee6bcbc02189fbd2"
     },
     {
       "path": "packages/core/test/review-schedule.test.ts",
@@ -1166,7 +1210,7 @@
     },
     {
       "path": "packages/dashboard/package.json",
-      "sha256": "72be415ca0b85ab27e2c78e6d0500d871d98c9bbbed123dbd176e20adf00bc53"
+      "sha256": "d22be7a39f85bf78dec8d0754115cc15eabc735b50aea94fdabc50fb4ba60650"
     },
     {
       "path": "packages/dashboard/public/favicon.png",
@@ -1194,7 +1238,7 @@
     },
     {
       "path": "packages/dashboard/src/components/home/HomePage.tsx",
-      "sha256": "3ac89deae3ac37c7fa412279ae324bce5547a5cf513aa658518b8eaff4bdf635"
+      "sha256": "22b03d20ac7e2da625e2f8e1b80af3881cfb5e292bbb5d0b54cbf7cd049abc27"
     },
     {
       "path": "packages/dashboard/src/components/home/LessonCard.tsx",
@@ -1206,7 +1250,11 @@
     },
     {
       "path": "packages/dashboard/src/components/home/ReviewInbox.tsx",
-      "sha256": "af6a54f92fe1efbbed7b800483e299385e7f156deef2835de63df2ddad74d553"
+      "sha256": "3716302f3c0ea4cf1a578dda41a0b815df032b13b22d97826d733ba8f6c17600"
+    },
+    {
+      "path": "packages/dashboard/src/components/lesson/EarlierRepeats.tsx",
+      "sha256": "20ef77908aa2fff9a43cd783f58c8c0acde86818f37f0981958049fd5860f658"
     },
     {
       "path": "packages/dashboard/src/components/lesson/LessonCodeSection.tsx",
@@ -1226,7 +1274,7 @@
     },
     {
       "path": "packages/dashboard/src/components/lesson/LessonPage.tsx",
-      "sha256": "63416fcf6203ca61d8b7c81e95bbc0600f1243fa1a2552d5e52bf4eebe21a2fa"
+      "sha256": "c8fbd08b058dadd50ae34c9ad52ef137621c78274da18daceff09c9d5374a97f"
     },
     {
       "path": "packages/dashboard/src/components/lesson/LessonQuestionsSection.tsx",
@@ -1238,7 +1286,7 @@
     },
     {
       "path": "packages/dashboard/src/components/lesson/LessonRoutePage.tsx",
-      "sha256": "8fa70b30250904a2dbb9cb034330ef2863c6c6073ecbd64ced8377da8f6e25d2"
+      "sha256": "d606e4f05874f289bb3daf398007ecc88a83d97654dbc43f06446e56fa5d20b6"
     },
     {
       "path": "packages/dashboard/src/components/lesson/LessonSection.tsx",
@@ -1257,6 +1305,10 @@
       "sha256": "bf23f25ef203216e88c9b17390a5f3bb62111ee395f36f158742f0f9494e0d40"
     },
     {
+      "path": "packages/dashboard/src/components/practice/PracticeDailyGoal.tsx",
+      "sha256": "a9810c8e812bec10af08a569e63d27ca8788f87b24dbcc1813dc9ca17fc3e11f"
+    },
+    {
       "path": "packages/dashboard/src/components/practice/PracticeEmptyState.tsx",
       "sha256": "a335029f28d0e5c4a366061479c3d9276cb542bc5a8b71de01436f55e065a831"
     },
@@ -1266,7 +1318,7 @@
     },
     {
       "path": "packages/dashboard/src/components/practice/PracticePage.tsx",
-      "sha256": "9327c4313b148e69fa549e48e4f09ba90ea3f76bc77ac4be36e2a2b1c885d2e4"
+      "sha256": "eacfcd525969811f68b7f358f173f0c4c66f491b129e25ab4468e6e97052aade"
     },
     {
       "path": "packages/dashboard/src/components/practice/PracticePromptCard.tsx",
@@ -1285,8 +1337,12 @@
       "sha256": "e920243e68d1aec92d6fe062c60bdee16603897c59ce5b22507d36651dd96647"
     },
     {
+      "path": "packages/dashboard/src/components/settings/PracticeSection.tsx",
+      "sha256": "dbc0e39122d6310a8d338e22f3cf47b9b8701cdda184ba23277f1b53552c4917"
+    },
+    {
       "path": "packages/dashboard/src/components/settings/SettingsPage.tsx",
-      "sha256": "d72b41350d238234011d81abc3396cf00d16ca125882e7f8a42330277c71982c"
+      "sha256": "ef99469bd95b35d3ccfd377bf74ee81746455b38595e75a64c205c7fc1ea62e8"
     },
     {
       "path": "packages/dashboard/src/components/settings/SyncSection.tsx",
@@ -1306,7 +1362,7 @@
     },
     {
       "path": "packages/dashboard/src/components/shared/ConfirmDeleteDialog.tsx",
-      "sha256": "988dbf16f8bb62813e6f53c09bdf4af4a15ce3512fa381311b948b7f9a5ee02e"
+      "sha256": "6d60e1126abd086605ac54df43878d87f7c4889e338f7d775108125364047db1"
     },
     {
       "path": "packages/dashboard/src/components/shared/CopyCommand.tsx",
@@ -1322,7 +1378,7 @@
     },
     {
       "path": "packages/dashboard/src/components/shared/LessonMeta.tsx",
-      "sha256": "7bc0f73ae1eb0cb49cb01296a491ca84c94a8df105ac40a658b2392c8cfb8722"
+      "sha256": "144eeddf9d416d8f9b5e6d6ab61bff04c8accd446fe5536c34148cfe9884e5c4"
     },
     {
       "path": "packages/dashboard/src/components/shared/MarkdownText.tsx",
@@ -1378,7 +1434,7 @@
     },
     {
       "path": "packages/dashboard/src/hooks/useDashboardData.tsx",
-      "sha256": "ee1682a720e930f7bd37c22d31a1bb60ef0b950c68436a09d807317aeb05c641"
+      "sha256": "a9f8e6f897144d0914f0d3f9bf8775ce113b9ec5fed125b77348bb2ae1f8010d"
     },
     {
       "path": "packages/dashboard/src/hooks/useLessonFilters.ts",
@@ -1398,7 +1454,7 @@
     },
     {
       "path": "packages/dashboard/src/lib/api.ts",
-      "sha256": "a4c5994474f2b83be979ac39259ac784b5609522ac6d109a9b3119c3b005ef97"
+      "sha256": "dc8d9dbd89858f4ea8aa3ed744c2cad18650c61bc3dbbd6da2d08192b4ae38d0"
     },
     {
       "path": "packages/dashboard/src/lib/diff.ts",
@@ -1414,7 +1470,7 @@
     },
     {
       "path": "packages/dashboard/src/lib/practice-distractors.ts",
-      "sha256": "65c564fa2709397a5b2dfc3ec5f20a5ead84030f602a436e9fb56b4abaa8a2b5"
+      "sha256": "b934bca66c50a8925fe3e9c54b52c69b1f176ff6161b518942dfc9ce05c4f729"
     },
     {
       "path": "packages/dashboard/src/lib/practice-text.ts",
@@ -1422,7 +1478,7 @@
     },
     {
       "path": "packages/dashboard/src/lib/practice.ts",
-      "sha256": "10a6afab733eefb4c45684a24afd05bc7883b3f4cdfea4ca44c3942df7c7f0f5"
+      "sha256": "b4773f84840a6cef8bdf4d2cd7281978d76d4216deb06ff1e7f64cf07608f03d"
     },
     {
       "path": "packages/dashboard/src/lib/proactive-memory.ts",
@@ -1434,7 +1490,7 @@
     },
     {
       "path": "packages/dashboard/src/lib/types.ts",
-      "sha256": "98b41e2830cd777eba73004819b57788fcd61233bc7142e7e83a6c4f2fa9ec61"
+      "sha256": "1283e8aa0caa768e3c9073d4f507f7332acbc45dbcb70dee9cb693893bab920c"
     },
     {
       "path": "packages/dashboard/src/main.tsx",
@@ -1445,12 +1501,52 @@
       "sha256": "69bbc63409f426affc20a4e13be7eb9fbe5a91979d4513872cb4807282385043"
     },
     {
+      "path": "packages/dashboard/test/components/app-stats-review.test.tsx",
+      "sha256": "e6ac61b91c0833e7f606f7172b0d883377b60070765dfe979944e89125cfebd9"
+    },
+    {
+      "path": "packages/dashboard/test/components/home-settings-lesson.test.tsx",
+      "sha256": "bfdfd3a275848a1e1c7baf8417c07b37100dce8e65721b82fcb0100cd5f1fe4e"
+    },
+    {
+      "path": "packages/dashboard/test/components/practice.test.tsx",
+      "sha256": "d8bf501eeaf63a337427e6bff936a9201a39b6134aa5cc1362e7b814ed945a83"
+    },
+    {
+      "path": "packages/dashboard/test/fake-api.tsx",
+      "sha256": "d5b67940a96f4a63542e7b617976df04586981045ff21b6d70ec443291626af6"
+    },
+    {
+      "path": "packages/dashboard/test/fixtures.ts",
+      "sha256": "89c0ab10a896a01c561a4f1685f520f2aef77bd0203c0e14cda8ccb6921b48e6"
+    },
+    {
+      "path": "packages/dashboard/test/lib/helpers.test.ts",
+      "sha256": "71d5822dc3e7965b3314fd81a39797ab1da7ee80966f623a787021d0384dabc1"
+    },
+    {
+      "path": "packages/dashboard/test/lib/practice.test.ts",
+      "sha256": "862fc19b06bf48078ffee7b679c0a97e6b210913884a4b121ac577213c3db243"
+    },
+    {
+      "path": "packages/dashboard/test/setup.ts",
+      "sha256": "626c82c892648b553e5d9d88fb5853ab6a148aeb3f719aeaef5bc0fc1979e1b6"
+    },
+    {
       "path": "packages/dashboard/tsconfig.json",
-      "sha256": "3fbaabd3d7c823a9328d5dc05eed7fe442d764103ad605baaee3a072a199a3c7"
+      "sha256": "49b04c0945b8c7eeae07511c581f8db913958393b24bb6e2c089db04bcefdd2c"
     },
     {
       "path": "packages/dashboard/vite.config.ts",
       "sha256": "a80184c41607ae7f6c9bfc50ada62cbfe3307a18f9c907206ca7611d6b03d87b"
+    },
+    {
+      "path": "packages/dashboard/vitest.config.ts",
+      "sha256": "25d1341fb5f56c0129f436f8a7a00700661d0fcb33a7c93c468d4a50b18db20f"
+    },
+    {
+      "path": "playwright.config.ts",
+      "sha256": "dcfc90d6b7880d2c3bb92d11a233dac9528cf740a9c237aa867a8150c7519d71"
     },
     {
       "path": "scripts/check-file-length.mjs",
@@ -1466,11 +1562,11 @@
     },
     {
       "path": "scripts/public-export-policy.mjs",
-      "sha256": "7c9902194ecaafe11d843accfdc6a886b398a7b8f38efa570a48902098cbf02f"
+      "sha256": "97b6379c906936de2ffe9c5e5f9c13fd4117405e753a8a28fc9dd03d7b7dc8f7"
     },
     {
       "path": "scripts/public-export.test.mjs",
-      "sha256": "6d5321fe19911f5217379ea355f082e051588798ab14b533688cb938e44f139d"
+      "sha256": "81331b79c7c61841f6cc3c9b09186f43ccfc50eef4f75ba77b1fc493092846f1"
     },
     {
       "path": "tsconfig.base.json",

@@ -1,6 +1,6 @@
 {
   "name": "fixmind",
-  "version": "1.0.35",
+  "version": "1.0.36",
   "description": "Local-first learning lessons for developers working with AI coding agents.",
   "type": "module",
   "homepage": "https://fixmind.dev",
@@ -21,11 +21,12 @@
     "smoke:desktop-server": "node scripts/smoke-desktop-server.mjs",
     "build:dashboard": "npm run build -w @fixmind/dashboard",
     "chmod:bin": "node -e \"require('fs').chmodSync('dist/src/cli.js', 0o755); require('fs').chmodSync('dist/src/launcher.js', 0o755)\"",
-    "copy:dashboard": "node -e \"require('fs').cpSync('../dashboard/dist','dist/dashboard',{recursive:true})\"",
+    "copy:dashboard": "node -e \"require('fs').rmSync('dist/dashboard',{recursive:true,force:true});require('fs').cpSync('../dashboard/dist','dist/dashboard',{recursive:true})\"",
     "sync:docs": "node scripts/sync-docs.mjs",
     "test": "npm run build && node --no-warnings --test \"dist/test/**/*.test.js\"",
     "prepack": "npm run build",
-    "fixmind": "node dist/src/launcher.js"
+    "fixmind": "node dist/src/launcher.js",
+    "test:coverage": "npm run build && tsc -p tsconfig.json --sourceMap && c8 node --no-warnings --test \"dist/test/**/*.test.js\""
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "c8": "^12.0.0",
     "esbuild": "^0.28.2",
     "postject": "^1.0.0-alpha.6",
     "typescript": "^5.8.3"

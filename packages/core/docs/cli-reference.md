@@ -33,11 +33,13 @@ If no supported client is found and you do not pass `--client`, Fixmind prints a
 ```bash
 fixmind settings
 fixmind settings --capture-mode balanced
+fixmind settings --daily-limit 30
 ```
 
 | Flag                                | Default       | Meaning                                                                                                                                 |
 | ----------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `--capture-mode <strict\|balanced>` | current value | Updates the local capture mode without re-running setup. `strict` is the default; `balanced` captures more borderline-but-useful fixes. |
+| `--daily-limit <1-500>`             | `20`          | How many lessons `fixmind review` and the dashboard's Practice give you each day. You can also change it in the dashboard's Settings.   |
 
 After changing the mode, restart your AI client so it picks up the updated MCP instructions.
 
@@ -93,7 +95,20 @@ Both are idempotent and safe to re-run. Settings files get a `.backup` copy befo
 
 ### `fixmind review`
 
-Interactive. Walks through every lesson that's currently due, one at a time. It shows the problem and takeaway, asks each question, shows the expected answer after you respond (or type `skip`), then asks how well you understood it (`understood` / `partial` / `copied_blindly`). Requires a real terminal (TTY) - see [Lesson Schema](lesson-schema.md#spaced-repetition) for how your answer changes the next review date. No flags.
+```bash
+fixmind review
+fixmind review --all
+fixmind review --spread
+```
+
+Interactive. Walks through the lessons that are currently due, oldest first, one at a time. It shows the problem and takeaway, asks each question, shows the expected answer after you respond (or type `skip`), then asks how well you understood it (`understood` / `partial` / `copied_blindly`). Requires a real terminal (TTY) - see [Lesson Schema](lesson-schema.md#spaced-repetition) for how your answer changes the next review date.
+
+A session stops at your daily limit (`fixmind settings --daily-limit`, 20 by default). Reviews from the dashboard count toward the same limit on this device.
+
+| Flag       | Meaning                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--all`    | Ignore the daily limit and review everything that's due.                                                                                                    |
+| `--spread` | Don't review. Keep today's share of overdue lessons due and reschedule the rest over the coming days, at the daily limit per day. Works without a terminal. |
 
 ## Dashboard
 
@@ -177,7 +192,7 @@ fixmind diagnostics
 
 Interactive prompts for every field, for logging a lesson yourself without going through an agent. Every field also has a flag, so you can script it non-interactively too:
 
-In interactive mode, `fixmind save-manual` starts with a template picker for common bug shapes: architecture boundary mistakes, stale state, async timing, off-by-one, and null-guard cases. When Git is available, Fixmind also seeds `files-changed`, `mistake-pattern`, `concepts`, and `code-example` from the current diff when it can infer them. Pick **Blank** if you want to start from scratch.
+In interactive mode, `fixmind save-manual` starts with a template picker for common bug shapes: architecture boundary mistakes, stale state, async timing, off-by-one, and null-guard cases. When Git is available, Fixmind also seeds `files-changed` and `code-example` from the current diff. Pick **Blank** if you want to start from scratch.
 
 ```bash
 fixmind save-manual \

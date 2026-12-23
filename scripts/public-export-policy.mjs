@@ -12,6 +12,7 @@ const publicRootFiles = new Set([
   "OPEN_SOURCE_BOUNDARY.json",
   "package-lock.json",
   "package.json",
+  "playwright.config.ts",
   "README.md",
   "SECURITY.md",
   "SUPPORT.md",
@@ -93,6 +94,7 @@ export function classifyPublicExportPath(candidatePath) {
     candidatePath.startsWith(".github/") ||
     candidatePath.startsWith("apps/") ||
     candidatePath.startsWith("docs/") ||
+    candidatePath.startsWith("e2e/") ||
     candidatePath.startsWith("packages/") ||
     candidatePath.startsWith("scripts/")
   ) {

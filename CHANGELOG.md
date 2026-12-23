@@ -4,6 +4,24 @@ All notable changes to the `fixmind` package are documented here. Format follows
 
 ## [Unreleased]
 
+## [1.0.36]
+
+### Added
+
+- A daily review limit, 20 lessons by default. Change it in the dashboard's Settings or with `fixmind settings --daily-limit <n>`. Practice and `fixmind review` stop at the limit, and you can keep going if you want more.
+- When many lessons are overdue, the dashboard home page can spread them over the next few days so each day stays at your limit. `fixmind review --spread` does the same from the terminal.
+- Repeat detection: a new lesson with the same mistake pattern as earlier ones is marked as a repeat. Your agent tells you when it saves one, the earlier lessons come back up for review, and the lesson page links to them.
+
+### Changed
+
+- Git autofill no longer guesses a mistake pattern or concepts from keywords in the diff. It often guessed wrong, for example labelling any change to `window.` code "Hydration timing". Agents now always provide the concepts themselves. Lessons with an old guessed pattern are left out of repeat detection.
+- The delete confirmation explains what deleting removes, including from your other synced devices.
+
+### Fixed
+
+- The dashboard's Practice page froze for up to a few minutes when hundreds of lessons were due.
+- The "Show" button next to the due-lessons heading sits on the same line as the heading text.
+
 ## [1.0.35]
 
 ### Changed

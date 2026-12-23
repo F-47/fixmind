@@ -66,10 +66,7 @@ test("buildDiagnosticsReport explains when git autofill and Claude permissions a
 
     assert.match(report, /Git repository: yes/);
     assert.match(report, /Current diff: 1 changed file\(s\)/);
-    assert.match(
-      report,
-      /Git autofill: filesChanged=yes, concepts=yes, mistakePattern=yes, codeExample=yes/,
-    );
+    assert.match(report, /Git autofill: filesChanged=yes, codeExample=yes/);
     assert.match(report, /Claude save permission: enabled/);
     assert.match(report, /No obvious local blocker found/);
   } finally {

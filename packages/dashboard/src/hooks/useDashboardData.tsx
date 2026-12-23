@@ -12,11 +12,13 @@ import {
   deleteLesson,
   loadDashboard,
   resetAllLessons,
+  saveDailyReviewLimit,
   saveReview,
+  spreadBacklog,
   syncRun,
   syncStatus,
 } from "@/lib/api";
-import type { DashboardData, SyncMeta, Understanding } from "@/lib/types";
+import type { BacklogSpread, DashboardData, SyncMeta, Understanding } from "@/lib/types";
 
 function syncMetaFromError(caught: unknown, previous?: SyncMeta | null): SyncMeta {
   const message = caught instanceof Error ? caught.message : String(caught);
@@ -55,6 +57,8 @@ interface DashboardDataContextValue {
   ): Promise<void>;
   removeLesson(lessonId: string): Promise<void>;
   resetAll(): Promise<void>;
+  spreadDueLessons(): Promise<BacklogSpread>;
+  setDailyReviewLimit(limit: number): Promise<void>;
 }
 
 const DashboardDataContext = createContext<DashboardDataContextValue | null>(null);
@@ -131,6 +135,20 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
     await loadDashboardData();
   }, [loadDashboardData]);
 
+  const spreadDueLessons = useCallback(async (): Promise<BacklogSpread> => {
+    const spread = await spreadBacklog();
+    await loadDashboardData();
+    return spread;
+  }, [loadDashboardData]);
+
+  const setDailyReviewLimit = useCallback(
+    async (limit: number): Promise<void> => {
+      await saveDailyReviewLimit(limit);
+      await loadDashboardData();
+    },
+    [loadDashboardData],
+  );
+
   useEffect(() => {
     syncStatus()
       .then(setSyncMeta)
@@ -152,6 +170,8 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       submitReview,
       removeLesson,
       resetAll,
+      spreadDueLessons,
+      setDailyReviewLimit,
     }),
     [
       data,
@@ -164,6 +184,8 @@ export function DashboardDataProvider({ children }: { children: ReactNode }) {
       submitReview,
       removeLesson,
       resetAll,
+      spreadDueLessons,
+      setDailyReviewLimit,
     ],
   );
 

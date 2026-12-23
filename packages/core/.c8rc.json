@@ -1,0 +1,14 @@
+{
+  "all": true,
+  "src": ["dist/src"],
+  "include": ["dist/src/**", "src/**"],
+  "exclude": ["dist/test/**", "test/**", "**/*.d.ts"],
+  "exclude-after-remap": true,
+  "reporter": ["text-summary", "text", "html", "lcov"],
+  "reports-dir": "coverage",
+  "check-coverage": true,
+  "statements": 78,
+  "branches": 83,
+  "functions": 74,
+  "lines": 78
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildGitAutofill } from "../src/git-autofill.js";
 
-test("buildGitAutofill infers files, pattern, concepts, and a compact code example", () => {
+test("buildGitAutofill takes files and a compact code example from the diff, and guesses nothing else", () => {
   const autofill = buildGitAutofill({
     isRepo: true,
     filesChanged: ["app/theme.tsx"],
@@ -24,8 +24,7 @@ test("buildGitAutofill infers files, pattern, concepts, and a compact code examp
   });
 
   assert.deepEqual(autofill.filesChanged, ["app/theme.tsx"]);
-  assert.equal(autofill.mistakePattern, "Hydration timing");
-  assert.deepEqual(autofill.concepts, ["Hydration", "SSR"]);
+  assert.deepEqual(Object.keys(autofill).sort(), ["codeExample", "filesChanged"]);
   assert.match(autofill.codeExample ?? "", /useEffect/);
   assert.match(autofill.codeExample ?? "", /setTheme/);
 });

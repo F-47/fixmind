@@ -2,6 +2,8 @@ import type { LessonReader, LocalLessonWriter } from "../storage/index.js";
 
 type LocalLessonStore = LessonReader & LocalLessonWriter;
 
+import { earlierRepeats } from "../repeats.js";
+import { type BacklogSpread, planBacklogSpread, startOfLocalDay } from "../review-plan.js";
 import type { Lesson, LessonInput, ReviewQuestion, Understanding } from "../types.js";
 import { assessLessonQuality, type LessonQualityResult } from "./quality.js";
 import { validateLessonEdit, validateLessonInput } from "./validation.js";
@@ -13,6 +15,7 @@ export type LessonAnswers = Readonly<Record<string, string | undefined>>;
 export interface SavedLesson {
   lesson: Lesson;
   quality: LessonQualityResult;
+  repeats: Lesson[];
 }
 
 export interface Lessons {
@@ -21,6 +24,7 @@ export interface Lessons {
   edit(id: string, changes: Partial<LessonInput>): Lesson;
   delete(id: string): boolean;
   supersede(oldId: string, newId: string, reason?: string): { old: Lesson; new: Lesson };
+  spreadBacklog(dailyLimit: number, now?: Date): BacklogSpread;
   reset(): void;
 }
 
@@ -52,8 +56,9 @@ export function createLessons({ store, onChange }: LessonsOptions): Lessons {
         throw new LessonRejectedError(quality);
       }
       const lesson = store.save(input);
+      const repeats = source === "starter" ? [] : resurfaceRepeats(store, lesson);
       onChange();
-      return { lesson, quality };
+      return { lesson, quality, repeats };
     },
 
     review(id, answers, understanding) {
@@ -86,11 +91,37 @@ export function createLessons({ store, onChange }: LessonsOptions): Lessons {
       return result;
     },
 
+    spreadBacklog(dailyLimit, now = new Date()) {
+      const spread = planBacklogSpread(
+        store.due(now),
+        dailyLimit,
+        store.reviewsSince(startOfLocalDay(now)),
+        now,
+      );
+      if (spread.changes.length > 0) {
+        store.reschedule(spread.changes);
+        onChange();
+      }
+      return spread;
+    },
+
     reset() {
       store.reset();
       onChange();
     },
   };
+}
+
+function resurfaceRepeats(store: LocalLessonStore, lesson: Lesson): Lesson[] {
+  const repeats = earlierRepeats(lesson, store.list(Number.MAX_SAFE_INTEGER));
+  const now = new Date();
+  const notYetDue = repeats.filter((earlier) => Date.parse(earlier.nextReviewAt) > now.getTime());
+  if (notYetDue.length > 0) {
+    store.reschedule(
+      notYetDue.map((earlier) => ({ id: earlier.id, nextReviewAt: now.toISOString() })),
+    );
+  }
+  return repeats;
 }
 
 function requireLesson(store: LocalLessonStore, id: string): Lesson {

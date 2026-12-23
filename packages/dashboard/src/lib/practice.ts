@@ -1,8 +1,9 @@
-import { scoreDistractorCandidates } from "./practice-distractors";
+import { hasDistractors, scoreDistractorCandidates } from "./practice-distractors";
 import { normalizeText, overlapCount, significantWords } from "./practice-text";
 import type { DashboardData, DashboardLesson, PracticeMode, ReviewQuestion } from "./types";
 
 const MAX_OPTIONS = 4;
+const MIN_DISTRACTORS = 2;
 
 export interface PracticeCard {
   lesson: DashboardLesson;
@@ -20,7 +21,33 @@ export function multipleChoiceLessons(
   candidates: DashboardLesson[],
   lessons: DashboardLesson[],
 ): DashboardLesson[] {
-  return candidates.filter((lesson) => buildPracticeCard(lesson, lessons, "mcq").mode === "mcq");
+  return candidates.filter((lesson) => canUseMultipleChoice(lesson, lessons));
+}
+
+export function hasMultipleChoiceLesson(
+  candidates: DashboardLesson[],
+  lessons: DashboardLesson[],
+): boolean {
+  return candidates.some((lesson) => canUseMultipleChoice(lesson, lessons));
+}
+
+function canUseMultipleChoice(lesson: DashboardLesson, lessons: DashboardLesson[]): boolean {
+  const correctAnswer = practiceQuestion(lesson).expectedAnswer;
+  return (
+    Boolean(normalizeText(correctAnswer)) &&
+    hasDistractors(correctAnswer, lesson, lessons, MIN_DISTRACTORS)
+  );
+}
+
+function practiceQuestion(lesson: DashboardLesson): ReviewQuestion {
+  return (
+    lesson.reviewQuestions[0] ?? {
+      id: `${lesson.id}:practice`,
+      question: lesson.title,
+      expectedAnswer: lesson.takeaway ?? lesson.fixSummary,
+      status: "unanswered" as const,
+    }
+  );
 }
 
 export function buildPracticeCard(
@@ -28,12 +55,7 @@ export function buildPracticeCard(
   lessons: DashboardLesson[],
   mode: PracticeMode,
 ): PracticeCard {
-  const question = lesson.reviewQuestions[0] ?? {
-    id: `${lesson.id}:practice`,
-    question: lesson.title,
-    expectedAnswer: lesson.takeaway ?? lesson.fixSummary,
-    status: "unanswered" as const,
-  };
+  const question = practiceQuestion(lesson);
   const resolvedMode = mode === "mixed" ? (lesson.reviewCount % 2 === 0 ? "free" : "mcq") : mode;
   const mcq =
     resolvedMode === "mcq"
@@ -62,7 +84,7 @@ export function buildMultipleChoiceOptions(
     0,
     MAX_OPTIONS - 1,
   );
-  if (distractors.length < 2) return { options: [] };
+  if (distractors.length < MIN_DISTRACTORS) return { options: [] };
 
   return {
     options: stableShuffle(

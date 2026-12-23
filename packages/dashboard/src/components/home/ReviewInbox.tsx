@@ -3,17 +3,20 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/components/shared/cn";
 import { primaryButton, textButton } from "@/components/shared/controlStyles";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { useDashboardData } from "@/hooks/useDashboardData";
 import { byDueDate } from "@/lib/practice";
-import type { DashboardLesson } from "@/lib/types";
+import type { DailyReview, DashboardLesson } from "@/lib/types";
 
 interface Props {
   lessons: DashboardLesson[];
+  review: DailyReview;
   onOpen(lesson: DashboardLesson, review: boolean): void;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function ReviewInbox({ lessons, onOpen }: Props) {
+export function ReviewInbox({ lessons, review, onOpen }: Props) {
   const [expanded, setExpanded] = useState(false);
   const sortedLessons = useMemo(() => [...lessons].sort(byDueDate), [lessons]);
 
@@ -21,8 +24,8 @@ export function ReviewInbox({ lessons, onOpen }: Props) {
     <section className="rounded-xl border border-line bg-surface px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex flex-wrap items-baseline gap-x-4">
-          <h2 className="flex items-center gap-2 text-base font-medium">
-            <Clock className="size-4 text-warn" />
+          <h2 className="flex items-baseline gap-2 text-base font-medium">
+            <Clock className="size-4 self-center text-warn" />
             {lessons.length} {lessons.length === 1 ? "lesson" : "lessons"} due for review
           </h2>
           <button
@@ -34,6 +37,7 @@ export function ReviewInbox({ lessons, onOpen }: Props) {
             {expanded ? "Hide" : "Show"}
           </button>
         </div>
+        <TodayProgress dueCount={lessons.length} review={review} />
         <Link to="/practice" className={primaryButton}>
           <Brain className="size-4" />
           Start practice
@@ -59,6 +63,41 @@ export function ReviewInbox({ lessons, onOpen }: Props) {
         </ul>
       )}
     </section>
+  );
+}
+
+function TodayProgress({ dueCount, review }: { dueCount: number; review: DailyReview }) {
+  const { spreadDueLessons } = useDashboardData();
+  const spreading = useAsyncAction();
+  const [result, setResult] = useState("");
+  const later = Math.max(0, dueCount - review.remainingToday);
+  const days = Math.ceil(later / review.dailyLimit);
+
+  async function spread() {
+    const { changes, days: spreadDays } = await spreadDueLessons();
+    setResult(
+      `Moved ${changes.length} ${changes.length === 1 ? "lesson" : "lessons"} over the next ${spreadDays} ${spreadDays === 1 ? "day" : "days"}.`,
+    );
+  }
+
+  return (
+    <p className="order-last basis-full text-sm text-muted">
+      Today: {review.reviewedToday} of {review.dailyLimit} reviewed.
+      {result && <span className="ml-2 text-ink">{result}</span>}
+      {!result && later > 0 && (
+        <button
+          type="button"
+          className={cn(textButton, "ml-2")}
+          disabled={spreading.running}
+          onClick={() => void spreading.run(spread)}
+        >
+          {spreading.running
+            ? "Spreading…"
+            : `Spread the other ${later} over the next ${days} ${days === 1 ? "day" : "days"}`}
+        </button>
+      )}
+      {spreading.error && <span className="ml-2 text-danger">{spreading.error}</span>}
+    </p>
   );
 }
 

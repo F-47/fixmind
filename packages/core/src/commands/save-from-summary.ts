@@ -3,6 +3,7 @@ import { stdin } from "node:process";
 import { optionString } from "../cli-utils.js";
 import type { Lessons } from "../lessons/index.js";
 import { formatLessonQualityFeedback } from "../lessons/index.js";
+import { formatRepeatNotice } from "../repeats.js";
 import { isRecord } from "../utils.js";
 import type { CommandDefinition } from "./registry.js";
 
@@ -21,10 +22,12 @@ async function saveLessonFromSummary(
     throw new Error(`Invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
   const draft = isRecord(parsed) ? { projectPath: process.cwd(), ...parsed } : parsed;
-  const { lesson, quality } = lessons.save(draft, "summary");
+  const { lesson, quality, repeats } = lessons.save(draft, "summary");
   console.log(`Saved lesson ${lesson.id}: ${lesson.title}`);
   const qualityLines = formatLessonQualityFeedback(quality);
   if (qualityLines.length > 0) console.log(qualityLines.join("\n"));
+  if (repeats.length > 0)
+    console.log(formatRepeatNotice(lesson.mistakePattern, repeats).join("\n"));
 }
 
 async function readStdin(): Promise<string> {
