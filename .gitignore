@@ -14,3 +14,6 @@ social-media/
 *.tsbuildinfo
 supabase/.temp/
 .tmp-*/
+coverage/
+test-results/
+playwright-report/

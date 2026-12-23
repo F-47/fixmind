@@ -121,7 +121,7 @@ export function HomePage() {
 
       {hasDueLessons && !isFiltered && (
         <div className="mt-6">
-          <ReviewInbox lessons={data.due} onOpen={openLesson} />
+          <ReviewInbox lessons={data.due} review={data.review} onOpen={openLesson} />
         </div>
       )}
 

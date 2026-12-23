@@ -47,6 +47,18 @@ export interface DashboardLesson {
   status: "active" | "superseded";
   displayTakeaway: string;
   displayPattern: string;
+  repeatOf: string[];
+}
+
+export interface DailyReview {
+  reviewedToday: number;
+  dailyLimit: number;
+  remainingToday: number;
+}
+
+export interface BacklogSpread {
+  changes: Array<{ id: string; nextReviewAt: string }>;
+  days: number;
 }
 
 export interface RankedItem {
@@ -87,6 +99,7 @@ export interface DashboardData {
   insights: LearningInsights;
   weeklyDigest: LearningInsights;
   progress: ProgressData;
+  review: DailyReview;
   summary: {
     total: number;
     due: number;

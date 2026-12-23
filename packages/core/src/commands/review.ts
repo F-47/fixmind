@@ -1,12 +1,32 @@
 import { stdin, stdout } from "node:process";
 import { intro, log, note, outro, select, text } from "@clack/prompts";
 import { common, unwrap } from "../cli-utils.js";
+import { readConfig } from "../config.js";
 import type { Lessons } from "../lessons/index.js";
+import { remainingToday, startOfLocalDay } from "../review-plan.js";
 import type { LessonReader } from "../storage/index.js";
 import type { Understanding } from "../types.js";
 import type { CommandDefinition } from "./registry.js";
 
-async function review(store: LessonReader, lessons: Lessons): Promise<void> {
+function spreadBacklog(lessons: Lessons): void {
+  const dailyLimit = readConfig().dailyReviewLimit;
+  const { changes, days } = lessons.spreadBacklog(dailyLimit);
+  console.log(
+    changes.length === 0
+      ? "Nothing to spread: today's share already covers every due lesson."
+      : `Moved ${changes.length} lesson(s) over the next ${days} day(s), ${dailyLimit} a day.`,
+  );
+}
+
+async function review(
+  store: LessonReader,
+  lessons: Lessons,
+  options: Record<string, string | boolean>,
+): Promise<void> {
+  if (options.spread === true) {
+    spreadBacklog(lessons);
+    return;
+  }
   if (!stdin.isTTY || !stdout.isTTY) {
     throw new Error("The review command requires an interactive terminal.");
   }
@@ -16,9 +36,24 @@ async function review(store: LessonReader, lessons: Lessons): Promise<void> {
     return;
   }
 
+  const dailyLimit = readConfig().dailyReviewLimit;
+  const left = remainingToday(dailyLimit, store.reviewsSince(startOfLocalDay(new Date())));
+  const session = options.all === true ? due : due.slice(0, left);
+  if (session.length === 0) {
+    console.log(
+      `You've reached today's limit of ${dailyLimit} reviews. Run \`fixmind review --all\` to keep going.`,
+    );
+    return;
+  }
+
   intro("Review learning lessons", common);
-  log.info(`${due.length} lesson(s) due.`, common);
-  for (const lesson of due) {
+  log.info(
+    session.length < due.length
+      ? `${due.length} lesson(s) due. Reviewing ${session.length} today (limit ${dailyLimit}).`
+      : `${due.length} lesson(s) due.`,
+    common,
+  );
+  for (const lesson of session) {
     note(
       `Problem: ${lesson.problem}\nTakeaway: ${lesson.takeaway ?? lesson.fixSummary}`,
       lesson.title,
@@ -72,7 +107,10 @@ async function askUnderstanding(): Promise<Understanding> {
 
 export const reviewCommand: CommandDefinition = {
   names: ["review"],
-  usage: ["  fixmind review"],
+  usage: [
+    "  fixmind review [--all]",
+    "  fixmind review --spread  (spread overdue lessons over the coming days)",
+  ],
   kind: "store",
-  run: ({ store, lessons }) => review(store, lessons),
+  run: ({ store, lessons, options }) => review(store, lessons, options),
 };

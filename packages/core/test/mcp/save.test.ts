@@ -194,7 +194,7 @@ test("MCP infers tool name from MCP client info when omitted", async () => {
   }
 });
 
-test("MCP autofills concepts and code context from the current git diff", async () => {
+test("MCP autofills files and code context from the current git diff without guessing a pattern", async () => {
   const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "fixmind-mcp-git-autofill-"));
   const repoDir = path.join(dataDirectory, "repo");
   fs.mkdirSync(repoDir);
@@ -250,6 +250,7 @@ test("MCP autofills concepts and code context from the current git diff", async 
           "Read localStorage after hydration so the server and browser render the same initial markup",
         takeaway: "Read browser-only state after mount, not during the first render.",
         whenNotApplicable: "Does not apply to code that only runs in the browser.",
+        concepts: ["Server rendering"],
         reviewQuestions: [
           {
             question: "What should you do when a server render needs browser-only state?",
@@ -271,8 +272,8 @@ test("MCP autofills concepts and code context from the current git diff", async 
       const saved = store.list();
       assert.equal(saved.length, 1);
       assert.deepEqual(saved[0].filesChanged, ["app/theme.tsx"]);
-      assert.equal(saved[0].mistakePattern, "Hydration timing");
-      assert.deepEqual(saved[0].concepts, ["Hydration", "SSR"]);
+      assert.equal(saved[0].mistakePattern, undefined);
+      assert.deepEqual(saved[0].concepts, ["Server rendering"]);
       assert.match(saved[0].codeExample ?? "", /localStorage/);
     } finally {
       store.close();

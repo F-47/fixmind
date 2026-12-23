@@ -132,6 +132,6 @@ The `save_lesson` tool accepts:
 
 `tool`, `projectPath`, `filesChanged`, `concepts`, `mistakePattern`, code examples, tags, and supersession fields are optional. Fixmind reads `tool` from the connected MCP client's `clientInfo.name` during the initialize handshake. Each `tags` entry is `{ name, url? }`; only set `url` when it points to real official documentation. Otherwise omit it and the tag is shown as a plain label.
 
-If Git is available at `projectPath`, omitted changed files, concepts, mistake pattern, and code example fields are collected from the current working tree when they can be inferred.
+If Git is available at `projectPath`, omitted changed files and code example fields are collected from the current working tree.
 
 To replace a previously saved lesson that turned out to be wrong or incomplete, include `supersedesLessonId` and `supersedeReason`. The previous lesson remains in history but is hidden from normal search and review.

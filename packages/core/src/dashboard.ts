@@ -3,6 +3,7 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { openInBrowser } from "./browser.js";
+import { readConfig, setDailyReviewLimit } from "./config.js";
 import { buildDashboardData } from "./dashboard-data.js";
 import {
   clientErrorMessage,
@@ -16,6 +17,7 @@ import {
 import { lessonsToJson, lessonsToMarkdown } from "./export.js";
 import type { LessonAnswers, Lessons } from "./lessons/index.js";
 import { createLessons, pushInBackground } from "./lessons/index.js";
+import { startOfLocalDay } from "./review-plan.js";
 import { createLessonStore, type LessonReader, type LessonStore } from "./storage/index.js";
 import type { SyncEngine } from "./sync/index.js";
 import type { Understanding } from "./types.js";
@@ -85,6 +87,7 @@ export async function startDashboard(options: DashboardOptions = {}): Promise<Da
     async close() {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
       });
       await startupPull;
       if (ownsStore) store.close();
@@ -126,7 +129,13 @@ async function handleRequest(
       const limit = positiveIntParam(url.searchParams, "limit", 1);
       const offset = positiveIntParam(url.searchParams, "offset", 0);
       const paginated = limit !== undefined || offset !== undefined;
-      const etag = dashboardEtag(store.contentVersion(new Date()));
+      const now = new Date();
+      const dailyLimit = readConfig().dailyReviewLimit;
+      const today = startOfLocalDay(now);
+      const reviewedToday = store.reviewsSince(today);
+      const etag = dashboardEtag(
+        [store.contentVersion(now), today.toISOString(), dailyLimit, reviewedToday].join(":"),
+      );
       const requestTag = request.headers["if-none-match"];
       const incomingTag = Array.isArray(requestTag) ? requestTag[0] : requestTag;
 
@@ -143,7 +152,10 @@ async function handleRequest(
       sendJson(
         response,
         200,
-        buildDashboardData(all, visible, store.due(), store.conceptStats().slice(0, 10)),
+        buildDashboardData(all, visible, store.due(now), store.conceptStats().slice(0, 10), now, {
+          reviewedToday,
+          dailyLimit,
+        }),
         paginated ? undefined : { ETag: etag, "Cache-Control": "no-cache" },
       );
       return;
@@ -160,6 +172,20 @@ async function handleRequest(
         `fixmind-lessons-${date}.${format}`,
         format === "md" ? "text/markdown; charset=utf-8" : "application/json; charset=utf-8",
       );
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/review/spread") {
+      sendJson(response, 200, lessons.spreadBacklog(readConfig().dailyReviewLimit));
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/settings/daily-review-limit") {
+      const body = await readJson(request);
+      setDailyReviewLimit(
+        typeof body.dailyReviewLimit === "number" ? body.dailyReviewLimit : Number.NaN,
+      );
+      sendJson(response, 200, { dailyReviewLimit: readConfig().dailyReviewLimit });
       return;
     }
 

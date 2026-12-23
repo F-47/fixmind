@@ -18,6 +18,8 @@ test("classifies representative public, private, and removed paths", () => {
   assert.equal(classifyPublicExportPath("packages/core/src/sync.ts"), "public");
   assert.equal(classifyPublicExportPath("docs/commercial-service-boundary.md"), "public");
   assert.equal(classifyPublicExportPath("THIRD_PARTY_NOTICES.md"), "public");
+  assert.equal(classifyPublicExportPath("e2e/dashboard.spec.ts"), "public");
+  assert.equal(classifyPublicExportPath("playwright.config.ts"), "public");
   assert.equal(classifyPublicExportPath("supabase/schema.sql"), "private");
   assert.equal(classifyPublicExportPath("OPEN-SOURCE-COMMERCIAL-PLAN.md"), "private");
   assert.equal(classifyPublicExportPath("skills-lock.json"), "remove");

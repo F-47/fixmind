@@ -1,4 +1,4 @@
-import type { DashboardData, SyncMeta, Understanding } from "./types";
+import type { BacklogSpread, DashboardData, SyncMeta, Understanding } from "./types";
 
 const SYNC_REQUEST_TIMEOUT_MS = 12_000;
 
@@ -119,6 +119,26 @@ export async function downloadExport(format: "json" | "md"): Promise<void> {
   anchor.download = `fixmind-lessons.${format}`;
   anchor.click();
   URL.revokeObjectURL(downloadUrl);
+}
+
+export async function spreadBacklog(): Promise<BacklogSpread> {
+  return requestJson<BacklogSpread>(
+    "/api/review/spread",
+    { method: "POST" },
+    "Could not spread the backlog.",
+  );
+}
+
+export async function saveDailyReviewLimit(dailyReviewLimit: number): Promise<void> {
+  await requestOk(
+    "/api/settings/daily-review-limit",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dailyReviewLimit }),
+    },
+    "Could not save the daily limit.",
+  );
 }
 
 export async function resetAllLessons(): Promise<void> {
