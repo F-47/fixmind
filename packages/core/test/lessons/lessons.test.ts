@@ -260,3 +260,70 @@ test("an edit is rejected while an untouched required field is empty", () => {
     assert.equal(fixed.takeaway, "Read storage after mount.");
   });
 });
+
+test("saving a repeat returns the earlier lessons and makes them due again", () => {
+  withLessons((lessons, store) => {
+    const later = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const first = lessons.save(
+      { ...fixture("pass"), mistakePattern: "Stale closure", nextReviewAt: later },
+      "cli",
+    ).lesson;
+    const unrelated = lessons.save(
+      { ...fixture("pass"), mistakePattern: "Missing await", nextReviewAt: later },
+      "cli",
+    ).lesson;
+
+    const { repeats } = lessons.save(
+      { ...fixture("pass"), mistakePattern: "stale closures" },
+      "cli",
+    );
+
+    assert.deepEqual(
+      repeats.map((earlier) => earlier.id),
+      [first.id],
+    );
+    assert.ok(Date.parse(store.get(first.id)?.nextReviewAt ?? "") <= Date.now());
+    assert.equal(store.get(unrelated.id)?.nextReviewAt, later);
+  });
+});
+
+test("starter lessons never trigger repeat handling", () => {
+  withLessons((lessons) => {
+    lessons.save({ ...fixture("pass"), mistakePattern: "Stale closure" }, "cli");
+    const { repeats } = lessons.save(
+      { ...fixture("pass"), mistakePattern: "Stale closure" },
+      "starter",
+    );
+    assert.deepEqual(repeats, []);
+  });
+});
+
+test("spreading the backlog counts today's reviews and reschedules the rest", () => {
+  withLessons((lessons, store, changes) => {
+    const past = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+    for (let index = 0; index < 6; index += 1) {
+      lessons.save({ ...fixture("pass"), title: `Overdue ${index}`, nextReviewAt: past }, "cli");
+    }
+    const [reviewed] = store.due();
+    lessons.review(reviewed.id, {}, "understood");
+    assert.equal(store.reviewsSince(new Date(Date.now() - 60_000)), 1);
+
+    const before = changes();
+    const spread = lessons.spreadBacklog(3);
+
+    assert.equal(spread.changes.length, 3);
+    assert.equal(spread.days, 1);
+    assert.equal(store.due().length, 2);
+    assert.equal(changes(), before + 1);
+    assert.deepEqual(lessons.spreadBacklog(3), { changes: [], days: 0 });
+  });
+});
+
+test("resetting lessons also clears the local review log", () => {
+  withLessons((lessons, store) => {
+    const { lesson } = lessons.save(fixture("pass"), "cli");
+    lessons.review(lesson.id, {}, "partial");
+    lessons.reset();
+    assert.equal(store.reviewsSince(new Date(0)), 0);
+  });
+});

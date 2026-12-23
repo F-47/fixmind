@@ -16,6 +16,7 @@ import {
 import { buildMcpInstructions } from "./mcp-instructions.js";
 import { formatMemoryResults, getMemoryResults } from "./memory.js";
 import { databasePath } from "./paths.js";
+import { formatRepeatNotice } from "./repeats.js";
 import { createLessonStore, initializeDataDirectory, type LessonStore } from "./storage/index.js";
 import { readInstalledVersion } from "./version.js";
 
@@ -145,7 +146,7 @@ export const lessonInputSchema = z.object({
     .max(MAX_FIELD_LENGTH.mistakePattern)
     .optional()
     .describe(
-      "STRONGLY RECOMMENDED. A 2–4 word reusable category. Examples: Missing cleanup, Stale closure, Off-by-one, Wrong event lifetime.",
+      "STRONGLY RECOMMENDED. A 2–4 word reusable category. Examples: Missing cleanup, Stale closure, Off-by-one, Wrong event lifetime. Fixmind uses it to spot repeated mistakes, so reuse the same name when the same kind of mistake comes back.",
     ),
   whenNotApplicable: z
     .string()
@@ -155,7 +156,12 @@ export const lessonInputSchema = z.object({
     .describe(
       "REQUIRED. When would this fix/advice NOT apply - a different framework version, a context where the same code is actually correct, or a case needing a different fix. Forces the lesson to state its scope, not just the one fix.",
     ),
-  concepts: z.array(z.string().trim().min(1)).optional(),
+  concepts: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe(
+      "REQUIRED. One to three concepts the lesson teaches, such as 'React hooks' or 'HTTP caching'.",
+    ),
   filesChanged: z.array(z.string().trim().min(1)).default([]),
   codeExample: z.string().max(MAX_FIELD_LENGTH.codeExample).optional(),
   badCodeExample: z
@@ -286,23 +292,17 @@ export function createLearningLessonServer(
         const candidate = { ...arguments_ };
         candidate.tool ||= server.server.getClientVersion()?.name ?? "unknown-ai-tool";
         const projectPath = candidate.projectPath;
-        if (
-          projectPath &&
-          (candidate.filesChanged.length === 0 ||
-            !candidate.mistakePattern ||
-            !candidate.codeExample ||
-            !candidate.concepts ||
-            candidate.concepts.length === 0)
-        ) {
+        if (projectPath && (candidate.filesChanged.length === 0 || !candidate.codeExample)) {
           const autofill = buildGitAutofill(readGitContext(projectPath));
           if (candidate.filesChanged.length === 0) candidate.filesChanged = autofill.filesChanged;
-          if (!candidate.concepts || candidate.concepts.length === 0)
-            candidate.concepts = autofill.concepts;
-          candidate.mistakePattern ||= autofill.mistakePattern;
           candidate.codeExample ||= autofill.codeExample;
         }
 
-        const { lesson: saved, quality } = lessons.save({ ...candidate, projectPath }, "mcp");
+        const {
+          lesson: saved,
+          quality,
+          repeats,
+        } = lessons.save({ ...candidate, projectPath }, "mcp");
 
         const requestedSupersede = candidate.supersedesLessonId?.trim();
         const supersedeLines: string[] = [];
@@ -324,6 +324,13 @@ export function createLearningLessonServer(
                 `Next review: ${saved.nextReviewAt}`,
                 `Database: ${databasePath()}`,
                 ...(supersedeLines.length ? ["", ...supersedeLines] : []),
+                ...(repeats.length
+                  ? [
+                      "",
+                      ...formatRepeatNotice(saved.mistakePattern, repeats),
+                      "Tell the developer this mistake has come up before.",
+                    ]
+                  : []),
                 ...(quality.warnings.length || quality.fieldHints.length
                   ? ["", ...formatLessonQualityFeedback(quality)]
                   : []),

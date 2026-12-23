@@ -1,9 +1,19 @@
+import { DEFAULT_DAILY_REVIEW_LIMIT } from "./config.js";
 import { buildLearningInsights, type LearningInsights } from "./learning-insights.js";
+import { repeatsByLesson } from "./repeats.js";
+import { remainingToday } from "./review-plan.js";
 import type { ConceptStat, Lesson, Understanding } from "./types.js";
 
 export interface DashboardLesson extends Lesson {
   displayTakeaway: string;
   displayPattern: string;
+  repeatOf: string[];
+}
+
+export interface DailyReview {
+  reviewedToday: number;
+  dailyLimit: number;
+  remainingToday: number;
 }
 
 export interface PatternStat {
@@ -39,6 +49,7 @@ export interface DashboardData {
   insights: LearningInsights;
   weeklyDigest: LearningInsights;
   progress: ProgressData;
+  review: DailyReview;
   summary: {
     total: number;
     due: number;
@@ -54,8 +65,13 @@ export function buildDashboardData(
   dueLessons: Lesson[],
   topics: ConceptStat[],
   now = new Date(),
+  daily: { reviewedToday: number; dailyLimit: number } = {
+    reviewedToday: 0,
+    dailyLimit: DEFAULT_DAILY_REVIEW_LIMIT,
+  },
 ): DashboardData {
-  const all = allLessons.map(toDashboardLesson);
+  const repeats = repeatsByLesson(allLessons);
+  const all = allLessons.map((lesson) => toDashboardLesson(lesson, repeats.get(lesson.id)));
   const visibleIds = new Set(visibleLessons.map((lesson) => lesson.id));
   const dueIds = new Set(dueLessons.map((lesson) => lesson.id));
   return {
@@ -67,6 +83,7 @@ export function buildDashboardData(
     insights: buildLearningInsights(allLessons, now),
     weeklyDigest: buildLearningInsights(allLessons, now, 7),
     progress: buildProgressData(allLessons),
+    review: { ...daily, remainingToday: remainingToday(daily.dailyLimit, daily.reviewedToday) },
     summary: {
       total: all.length,
       due: dueIds.size,
@@ -128,9 +145,10 @@ function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function toDashboardLesson(lesson: Lesson): DashboardLesson {
+export function toDashboardLesson(lesson: Lesson, repeatOf: string[] = []): DashboardLesson {
   return {
     ...lesson,
+    repeatOf,
     displayTakeaway: lesson.takeaway?.trim() || concise(lesson.fixSummary),
     displayPattern:
       lesson.mistakePattern?.trim() || lesson.concepts[0]?.trim() || "General debugging",

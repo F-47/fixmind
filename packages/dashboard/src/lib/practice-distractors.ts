@@ -12,41 +12,52 @@ export function scoreDistractorCandidates(
   lesson: DashboardLesson,
   lessons: DashboardLesson[],
 ): ScoredDistractor[] {
-  const correct = normalizeText(correctAnswer);
   const correctWords = significantWords(correctAnswer);
+  const scored: ScoredDistractor[] = [];
 
-  const scored = lessons
-    .filter((candidate) => candidate.id !== lesson.id && candidate.status === "active")
-    .flatMap((candidate) =>
-      candidate.reviewQuestions.map((question) => ({
-        candidate,
-        answer: candidateAnswer(candidate, question.expectedAnswer),
-      })),
-    )
-    .filter(({ answer }) => Boolean(answer))
-    .map(({ candidate, answer }) => {
-      const normalized = normalizeText(answer);
-      if (!normalized || normalized === correct) return null;
-
-      const scoring = scoreLessonAffinity(lesson, candidate);
-      const answerScore = scoreAnswerAffinity(correctAnswer, answer);
-      const overlapWithCorrect = overlapCount(correctWords, significantWords(answer));
-      const score = scoring + answerScore + overlapWithCorrect * 6;
-      return {
-        candidate,
-        answer: answer.trim(),
-        score,
-      };
-    })
-    .filter((item): item is ScoredDistractor => item !== null)
-    .filter((item, index, items) => {
-      const normalized = normalizeText(item.answer);
-      return (
-        items.findIndex((candidate) => normalizeText(candidate.answer) === normalized) === index
-      );
-    });
+  for (const { candidate, answer } of distinctDistractorAnswers(correctAnswer, lesson, lessons)) {
+    const answerWords = significantWords(answer);
+    const overlap = overlapCount(correctWords, answerWords);
+    const score =
+      scoreLessonAffinity(lesson, candidate) +
+      scoreAnswerAffinity(overlap, correctWords, answerWords) +
+      overlap * 6;
+    scored.push({ candidate, answer, score });
+  }
 
   return scored.sort((a, b) => b.score - a.score || a.answer.localeCompare(b.answer));
+}
+
+export function hasDistractors(
+  correctAnswer: string,
+  lesson: DashboardLesson,
+  lessons: DashboardLesson[],
+  needed: number,
+): boolean {
+  let found = 0;
+  for (const _distractor of distinctDistractorAnswers(correctAnswer, lesson, lessons)) {
+    found += 1;
+    if (found >= needed) return true;
+  }
+  return false;
+}
+
+function* distinctDistractorAnswers(
+  correctAnswer: string,
+  lesson: DashboardLesson,
+  lessons: DashboardLesson[],
+): Generator<{ candidate: DashboardLesson; answer: string }> {
+  const seen = new Set<string>([normalizeText(correctAnswer)]);
+  for (const candidate of lessons) {
+    if (candidate.id === lesson.id || candidate.status !== "active") continue;
+    for (const question of candidate.reviewQuestions) {
+      const answer = candidateAnswer(candidate, question.expectedAnswer);
+      const normalized = normalizeText(answer);
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      yield { candidate, answer };
+    }
+  }
 }
 
 function candidateAnswer(lesson: DashboardLesson, questionAnswer: string | undefined): string {
@@ -68,10 +79,11 @@ function scoreLessonAffinity(current: DashboardLesson, candidate: DashboardLesso
   return score;
 }
 
-function scoreAnswerAffinity(correctAnswer: string, candidateAnswerText: string): number {
-  const correctWords = significantWords(correctAnswer);
-  const candidateWords = significantWords(candidateAnswerText);
-  const wordOverlap = overlapCount(correctWords, candidateWords);
+function scoreAnswerAffinity(
+  wordOverlap: number,
+  correctWords: Set<string>,
+  candidateWords: Set<string>,
+): number {
   const lengthGap = Math.abs(correctWords.size - candidateWords.size);
   let score = wordOverlap * 8;
   if (lengthGap <= 2) score += 8;

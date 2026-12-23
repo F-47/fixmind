@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DEFAULT_CONFIG } from "../config.js";
 import { applyMigrations, hasFtsIndex } from "../migrations.js";
 import { configPath, databasePath, dataDirectory } from "../paths.js";
+import type { Reschedule } from "../review-plan.js";
 import { nextReviewSchedule } from "../review-schedule.js";
 import type {
   ConceptStat,
@@ -34,6 +35,7 @@ export interface LessonReader {
   contentVersion(now: Date): string;
   search(query: string, options?: { includeSuperseded?: boolean }): Lesson[];
   due(now?: Date): Lesson[];
+  reviewsSince(timestamp: Date): number;
   conceptStats(exclude?: (lesson: Lesson) => boolean): ConceptStat[];
   mistakeStats(exclude?: (lesson: Lesson) => boolean): MistakeStat[];
 }
@@ -44,6 +46,7 @@ export interface LocalLessonWriter {
   update(id: string, partial: Partial<LessonInput>): Lesson;
   delete(id: string): boolean;
   reset(): void;
+  reschedule(changes: readonly Reschedule[]): void;
   supersede(oldId: string, newId: string, reason?: string): { old: Lesson; new: Lesson };
 }
 
@@ -204,6 +207,21 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
       ).map(lessonFromRow);
     },
 
+    reviewsSince(timestamp: Date): number {
+      const row = db
+        .prepare("SELECT count(*) AS count FROM review_log WHERE reviewed_at >= ?")
+        .get(timestamp.toISOString()) as unknown as { count: number };
+      return row.count;
+    },
+
+    reschedule(changes: readonly Reschedule[]): void {
+      const updatedAt = new Date().toISOString();
+      const move = db.prepare("UPDATE lessons SET next_review_at = ?, updated_at = ? WHERE id = ?");
+      inTransaction(() => {
+        for (const change of changes) move.run(change.nextReviewAt, updatedAt, change.id);
+      });
+    },
+
     updateReview(id: string, questions: ReviewQuestion[], understanding: Understanding): Lesson {
       const current = this.get(id);
       if (!current) throw new Error(`Lesson not found: ${id}`);
@@ -213,18 +231,24 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
       const schedule = nextReviewSchedule(understanding, current.ease, current.lastIntervalDays);
       const nextReviewAt = addDays(updatedAt, schedule.intervalDays);
 
-      db.prepare(
-        "UPDATE lessons SET review_questions=?, understanding=?, updated_at=?, next_review_at=?, review_count=?, ease=?, last_interval_days=? WHERE id=?",
-      ).run(
-        JSON.stringify(questions),
-        understanding,
-        updatedAt.toISOString(),
-        nextReviewAt.toISOString(),
-        count,
-        schedule.ease,
-        schedule.lastIntervalDays,
-        id,
-      );
+      inTransaction(() => {
+        db.prepare(
+          "UPDATE lessons SET review_questions=?, understanding=?, updated_at=?, next_review_at=?, review_count=?, ease=?, last_interval_days=? WHERE id=?",
+        ).run(
+          JSON.stringify(questions),
+          understanding,
+          updatedAt.toISOString(),
+          nextReviewAt.toISOString(),
+          count,
+          schedule.ease,
+          schedule.lastIntervalDays,
+          id,
+        );
+        db.prepare("INSERT INTO review_log (lesson_id, reviewed_at) VALUES (?, ?)").run(
+          id,
+          updatedAt.toISOString(),
+        );
+      });
 
       return lessonFromRow(
         db.prepare("SELECT * FROM lessons WHERE id = ?").get(id) as unknown as LessonRow,
@@ -259,6 +283,7 @@ export function createLessonStore(filePath = databasePath()): LessonStore {
           "INSERT OR REPLACE INTO lesson_tombstones (lesson_id, deleted_at) SELECT id, ? FROM lessons",
         ).run(new Date().toISOString());
         db.exec("DELETE FROM lessons");
+        db.exec("DELETE FROM review_log");
       });
     },
 

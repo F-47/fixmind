@@ -1,3 +1,4 @@
+import { EarlierRepeats } from "@/components/lesson/EarlierRepeats";
 import { LessonCodeSection } from "@/components/lesson/LessonCodeSection";
 import { LessonContents } from "@/components/lesson/LessonContents";
 import { LessonHeader } from "@/components/lesson/LessonHeader";
@@ -19,6 +20,7 @@ interface Props {
   lesson: DashboardLesson;
   reviewMode: boolean;
   relatedMatches: ProactiveMemoryMatch[];
+  earlierLessons: DashboardLesson[];
   onOpenLesson(lessonId: string): void;
   onStartReview(): void;
   onSave(answers: Record<string, string>, understanding: Understanding): Promise<void>;
@@ -29,6 +31,7 @@ export function LessonPage({
   lesson,
   reviewMode,
   relatedMatches,
+  earlierLessons,
   onOpenLesson,
   onStartReview,
   onSave,
@@ -45,6 +48,13 @@ export function LessonPage({
         <BackLink />
       </div>
       <LessonHeader lesson={lesson} reviewMode={reviewMode} />
+      {!reviewMode && (
+        <EarlierRepeats
+          pattern={lesson.displayPattern}
+          lessons={earlierLessons}
+          onOpenLesson={onOpenLesson}
+        />
+      )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_13.5rem]">
         <div className="grid min-w-0 gap-6">
