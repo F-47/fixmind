@@ -1,12 +1,12 @@
 import { stdin, stdout } from "node:process";
 import { common, optionString, select, unwrap } from "../cli-utils.js";
-import { readConfig, setCaptureMode } from "../config.js";
+import { readConfig, setCaptureMode, setDailyReviewLimit } from "../config.js";
 import { initializeDataDirectory } from "../storage/index.js";
 import type { CommandDefinition } from "./registry.js";
 
 export const settingsCommand: CommandDefinition = {
   names: ["settings"],
-  usage: ["  fixmind settings [--capture-mode strict|balanced]"],
+  usage: ["  fixmind settings [--capture-mode strict|balanced] [--daily-limit <1-500>]"],
   kind: "standalone",
   run: ({ options }) => runSettings(options),
 };
@@ -15,6 +15,12 @@ async function runSettings(options: Record<string, string | boolean>): Promise<v
   initializeDataDirectory();
   const current = readConfig();
   const interactive = stdin.isTTY && stdout.isTTY;
+  const dailyLimitInput = optionString(options["daily-limit"]);
+  if (dailyLimitInput !== undefined) {
+    setDailyReviewLimit(Number(dailyLimitInput));
+    console.log(`Daily review limit set to ${readConfig().dailyReviewLimit} lessons.`);
+    if (optionString(options["capture-mode"]) === undefined) return;
+  }
   const captureModeInput = optionString(options["capture-mode"]);
   const captureMode = captureModeInput
     ? validateCaptureMode(captureModeInput)

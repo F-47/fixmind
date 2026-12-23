@@ -11,7 +11,23 @@
   "overrides": [
     {
       "includes": ["apps/website/public/logos/google.svg"],
-      "linter": { "rules": { "a11y": { "noSvgWithoutTitle": "off" } } }
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["e2e/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noEmptyPattern": "off"
+          }
+        }
+      }
     }
   ],
   "formatter": {

@@ -47,7 +47,7 @@ export function buildDiagnosticsReport(
         : "Current diff: clean working tree",
     );
     lines.push(
-      `Git autofill: filesChanged=${git.filesChanged.length > 0 ? "yes" : "no"}, concepts=${autofill?.concepts.length ? "yes" : "no"}, mistakePattern=${autofill?.mistakePattern ? "yes" : "no"}, codeExample=${autofill?.codeExample ? "yes" : "no"}`,
+      `Git autofill: filesChanged=${git.filesChanged.length > 0 ? "yes" : "no"}, codeExample=${autofill?.codeExample ? "yes" : "no"}`,
     );
   } else {
     lines.push("Current diff: unavailable because this directory is not inside a Git repository.");

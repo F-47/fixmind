@@ -24,6 +24,11 @@ export function LessonRoutePage() {
     () => data?.lessons.find((item) => item.id === lessonId) ?? null,
     [data, lessonId],
   );
+  const earlierLessons = useMemo(() => {
+    if (!lesson || !data) return [];
+    const byId = new Map(data.lessons.map((item) => [item.id, item]));
+    return lesson.repeatOf.flatMap((id) => byId.get(id) ?? []);
+  }, [data, lesson]);
   const proactiveMatches = useMemo(
     () => (lesson && data ? findProactiveMemoryMatches(lesson, data.lessons) : []),
     [data, lesson],
@@ -51,6 +56,7 @@ export function LessonRoutePage() {
         lesson={lesson}
         reviewMode={reviewMode}
         relatedMatches={reviewMode ? [] : proactiveMatches}
+        earlierLessons={earlierLessons}
         onOpenLesson={(id) => navigate(`/lessons/${encodeURIComponent(id)}`)}
         onStartReview={() => {
           navigate(`/lessons/${encodeURIComponent(lesson.id)}?review=1`);

@@ -5,11 +5,12 @@
 
 Fixmind is a local-first CLI and MCP server. It records short learning lessons after meaningful coding fixes, then reuses reviewed lessons as memory when a new task looks familiar. Everything stays on your machine and connects to your AI agents through the Model Context Protocol (MCP).
 
-## What's new in 1.0.35
+## What's new in 1.0.36
 
-- The sync panel in the dashboard's Settings is simpler: your status, account and last sync, and a problem only when there is one.
-- Every text field in a lesson now has a length limit, so lessons stay short enough to review. Longer lessons you already have are kept as they are.
-- From 1.0.34: change your sync passphrase with `fixmind sync change-passphrase`, sync that no longer signs you out after an hour, and a redesigned dashboard.
+- A daily review limit (20 by default) keeps practice to a size you can finish, and an overdue backlog can be spread over the next few days.
+- Fixmind notices when you make the same kind of mistake again: your agent tells you, and the earlier lessons come back up for review.
+- The Practice page no longer freezes when hundreds of lessons are due.
+- From 1.0.35: a simpler sync panel in Settings and length limits on lesson fields.
 
 ## Features
 
@@ -76,7 +77,7 @@ fixmind diagnose              # Explain why a lesson probably didn't save
 fixmind review                # Answer recall questions for due lessons
 ```
 
-`fixmind save-manual` starts with a template picker for common bug shapes: architecture boundary mistakes, stale state, async timing, off-by-one, and null-guard cases. When Git is available, Fixmind also seeds the lesson from the current diff when it can infer the changed files, mistake pattern, concepts, and a compact code example. Pick blank when you want to write a lesson from scratch.
+`fixmind save-manual` starts with a template picker for common bug shapes: architecture boundary mistakes, stale state, async timing, off-by-one, and null-guard cases. When Git is available, Fixmind also seeds the lesson with the changed files and a compact code example from the current diff. Pick blank when you want to write a lesson from scratch.
 
 ## Local Dashboard
 

@@ -165,6 +165,17 @@ const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    version: 7,
+    name: "local review log for the daily limit",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS review_log (
+        lesson_id TEXT NOT NULL,
+        reviewed_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX IF NOT EXISTS idx_review_log_reviewed_at ON review_log(reviewed_at)",
+    ],
+  },
 ];
 
 function readUserVersion(db: DatabaseSync): number {

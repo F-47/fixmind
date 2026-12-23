@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { PracticeDailyGoal } from "@/components/practice/PracticeDailyGoal";
 import { PracticeEmptyState } from "@/components/practice/PracticeEmptyState";
 import { PracticeModeSelector } from "@/components/practice/PracticeModeSelector";
 import { PracticePromptCard } from "@/components/practice/PracticePromptCard";
@@ -9,7 +10,12 @@ import { PageLoading } from "@/components/shared/PageLoading";
 import { RelatedLessons } from "@/components/shared/RelatedLessons";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { usePracticeCard } from "@/hooks/usePracticeCard";
-import { buildPracticeCard, getPracticeLessons, multipleChoiceLessons } from "@/lib/practice";
+import {
+  buildPracticeCard,
+  getPracticeLessons,
+  hasMultipleChoiceLesson,
+  multipleChoiceLessons,
+} from "@/lib/practice";
 import { findProactiveMemoryMatches } from "@/lib/proactive-memory";
 import type { PracticeMode } from "@/lib/types";
 
@@ -21,6 +27,8 @@ export function PracticePage() {
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionLoading, setSessionLoading] = useState(false);
   const [sessionSeed, setSessionSeed] = useState(0);
+  const [sessionCut, setSessionCut] = useState(false);
+  const [extraAllowance, setExtraAllowance] = useState(0);
   const startingSession = useRef(true);
 
   const startNewSession = useCallback(() => {
@@ -49,11 +57,15 @@ export function PracticePage() {
     if (startingSession.current) {
       startingSession.current = false;
       const dueLessons = getPracticeLessons(data);
-      const initialIds = (
+      const eligibleIds = (
         mode === "mcq" ? multipleChoiceLessons(dueLessons, data.lessons) : dueLessons
       ).map((lesson) => lesson.id);
+      const { dailyLimit, reviewedToday } = data.review;
+      const quota = Math.max(0, dailyLimit + extraAllowance - reviewedToday);
+      const initialIds = eligibleIds.slice(0, quota);
       setSessionLessonIds(initialIds);
       setSessionTotal(initialIds.length);
+      setSessionCut(initialIds.length < eligibleIds.length);
     } else {
       const availableIds = new Set(data.lessons.map((lesson) => lesson.id));
       setSessionLessonIds((current) => {
@@ -81,7 +93,7 @@ export function PracticePage() {
     [data, currentLesson],
   );
   const canUseMultipleChoice = useMemo(
-    () => (data ? multipleChoiceLessons(getPracticeLessons(data), data.lessons).length > 0 : false),
+    () => (data ? hasMultipleChoiceLesson(data.due, data.lessons) : false),
     [data],
   );
   const progress =
@@ -103,11 +115,26 @@ export function PracticePage() {
 
   const sessionFinished = sessionTotal > 0 && sessionLessonIds.length === 0;
 
+  if (sessionCut && (sessionTotal === 0 || sessionFinished) && data.due.length > 0) {
+    return (
+      <PracticeDailyGoal
+        finishedNow={sessionTotal}
+        dailyLimit={data.review.dailyLimit}
+        stillDue={data.due.length}
+        onKeepGoing={() => {
+          setExtraAllowance((current) => current + data.review.dailyLimit);
+          startNewSession();
+        }}
+      />
+    );
+  }
+
   if (sessionFinished) {
     return (
       <PracticeSessionComplete
         sessionTotal={sessionTotal}
         onPracticeAgain={() => {
+          setExtraAllowance(0);
           setMode("mixed");
           startNewSession();
         }}

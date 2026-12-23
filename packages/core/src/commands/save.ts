@@ -10,6 +10,7 @@ import {
 } from "../lesson-templates.js";
 import type { Lessons } from "../lessons/index.js";
 import { formatLessonQualityFeedback } from "../lessons/index.js";
+import { formatRepeatNotice } from "../repeats.js";
 import { createLessonFieldReader } from "./lesson-fields.js";
 import type { CommandDefinition } from "./registry.js";
 
@@ -30,8 +31,13 @@ async function saveLesson(
     template,
     autofill: gitAutofill,
   });
-  const { lesson, quality } = lessons.save(draft, "cli");
+  const { lesson, quality, repeats } = lessons.save(draft, "cli");
   reportSavedLesson(lesson, formatLessonQualityFeedback(quality), interactive);
+  if (repeats.length > 0) {
+    const notice = formatRepeatNotice(lesson.mistakePattern, repeats).join("\n");
+    if (interactive) note(notice, "You've hit this before", common);
+    else console.log(notice);
+  }
 }
 
 function introduceSave(interactive: boolean): void {
@@ -137,12 +143,7 @@ function requiredTextSpecs(context: LessonDraftContext): RequiredTextSpec[] {
     ["howToSpot", "how-to-spot", "How to spot it next time (optional)", ""],
     ["relatedPitfalls", "related-pitfalls", "Where else this bites (optional)", ""],
     ["takeaway", "takeaway", "One-sentence takeaway", defaults?.takeaway ?? ""],
-    [
-      "mistakePattern",
-      "mistake-pattern",
-      "Short mistake pattern",
-      defaults?.mistakePattern ?? context.autofill.mistakePattern ?? "",
-    ],
+    ["mistakePattern", "mistake-pattern", "Short mistake pattern", defaults?.mistakePattern ?? ""],
     [
       "whenNotApplicable",
       "when-not-applicable",
@@ -161,20 +162,10 @@ async function readConcepts(
   reader: LessonFieldReader,
   context: LessonDraftContext,
 ): Promise<string[]> {
-  const defaults = context.template?.defaults?.concepts ?? [];
-  const concepts = combineConceptDefaults(defaults, context.autofill.concepts);
+  const defaults = (context.template?.defaults?.concepts ?? []).slice(0, 3);
   return parseList(
-    await reader.required("concepts", "Concepts (comma-separated)", concepts.join(", ")),
+    await reader.required("concepts", "Concepts (comma-separated)", defaults.join(", ")),
   );
-}
-
-function combineConceptDefaults(templateConcepts: string[], inferredConcepts: string[]): string[] {
-  const combined: string[] = [];
-  for (const concept of [...templateConcepts, ...inferredConcepts]) {
-    if (!combined.includes(concept)) combined.push(concept);
-    if (combined.length >= 3) break;
-  }
-  return combined;
 }
 
 async function pickLessonTemplate(interactive: boolean): Promise<LessonTemplate | undefined> {
