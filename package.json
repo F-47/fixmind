@@ -31,7 +31,7 @@
     "test:coverage": "npm run test:coverage -w fixmind && npm run test:coverage -w @fixmind/dashboard"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "concurrently": "^10.1.0",
