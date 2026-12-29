@@ -35,6 +35,6 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "concurrently": "^10.1.0",
-    "typescript": "^5.8.3"
+    "typescript": "^7.1.2"
   }
 }
